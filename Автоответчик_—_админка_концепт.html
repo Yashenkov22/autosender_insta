@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ADMIN · автоответчик по ключевым словам — концепт</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Krona+One&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0e; --bg2:#0f0f13; --s1:#131318; --s2:#18181f; --s3:#1f1f28; --line:#24242e; --line2:#2e2e3a;
+  --t:#e9e9f0; --t2:#a3a3b2; --t3:#6c6c7c; --t4:#464654;
+  --acc:#8b7bff; --acc2:#5b4fd6; --accbg:#1d1a33;
+  --green:#3ddc97; --greenbg:#0f2a20; --blue:#5aa2ff; --bluebg:#10203a;
+  --yel:#f2b84b; --yelbg:#2c2210; --red:#ff5d6c; --redbg:#2e1217;
+  --disp:'Krona One',sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t);font:12px/1.5 var(--mono);height:100vh;overflow:hidden;
+  background-image:radial-gradient(1200px 500px at 70% -10%,#17143099,transparent 60%)}
+.app{display:grid;grid-template-columns:190px 1fr;grid-template-rows:44px 1fr;height:100vh}
+.top{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);background:#0a0a0dcc}
+.logo{font-family:var(--disp);font-size:15px;color:var(--acc)} .logo b{color:var(--t);font-weight:400}
+.crumb{color:var(--t2);padding-left:16px;border-left:1px solid var(--line)}
+.sp{flex:1}
+.conn{color:var(--t3);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:inline-block}
+.btn{background:var(--s1);border:1px solid var(--line2);color:var(--t2);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+.btn:hover{color:var(--t);border-color:var(--t4)}
+.btn.pri{background:var(--acc2);border-color:var(--acc);color:#fff}
+.side{border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;background:var(--bg2)}
+.side h6{font-size:10px;letter-spacing:.14em;color:var(--t4);font-weight:500;margin:14px 8px 6px}
+.side h6:first-child{margin-top:0}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;color:var(--t2);cursor:pointer;position:relative}
+.nav:hover{background:var(--s1);color:var(--t)}
+.nav.on{background:var(--accbg);color:var(--t)}
+.nav.on::before{content:"";position:absolute;left:-10px;top:6px;bottom:6px;width:2px;background:var(--acc);border-radius:2px}
+.nav .n{margin-left:auto;font-size:10px;color:var(--t3)} .nav .n.r{color:var(--red)}
+.ico{width:14px;text-align:center;color:var(--t3)} .nav.on .ico{color:var(--acc)}
+main{overflow:auto;padding:22px 26px 40px}
+.screen{display:none;animation:in .3s ease} .screen.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.head h1{font-family:var(--disp);font-weight:400;font-size:24px}
+.tag{font-size:10px;color:var(--acc);background:var(--accbg);border:1px solid var(--acc2);border-radius:4px;padding:1px 6px}
+/* tooltip */
+.q{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line2);color:var(--t3);font-size:9.5px;cursor:help;position:relative;flex:none;vertical-align:middle;letter-spacing:0}
+.q:hover{color:var(--acc);border-color:var(--acc2)}
+.q:hover::after{content:attr(data-tip);position:absolute;z-index:20;top:20px;right:-8px;width:300px;background:#1a1a24;border:1px solid var(--acc2);border-radius:7px;padding:9px 11px;color:var(--t);font-size:11px;line-height:1.55;letter-spacing:0;text-transform:none;font-weight:400;white-space:normal;text-align:left;box-shadow:0 10px 30px #000a}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:8px}
+.card h3{font-size:10px;letter-spacing:.14em;color:var(--t3);font-weight:500;padding:12px 14px 0;display:flex;align-items:center;gap:8px}
+.cb{padding:12px 14px 14px}
+.grid{display:grid;gap:14px}
+.seg{display:inline-flex;background:var(--s1);border:1px solid var(--line2);border-radius:6px;padding:2px}
+.seg span{padding:3px 10px;border-radius:4px;color:var(--t3);cursor:pointer;white-space:nowrap}
+.seg span.on{background:var(--s3);color:var(--t)}
+.sel{background:var(--s1);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;color:var(--t);display:inline-flex;gap:8px;align-items:center}
+.sel i{color:var(--t4);font-style:normal}
+.sel small{font-size:10px;letter-spacing:.1em;color:var(--t3)}
+.badge{font-size:9.5px;letter-spacing:.06em;border-radius:3px;padding:1px 6px;border:1px solid;white-space:nowrap}
+.b-g{color:var(--green);border-color:#1f6d4c;background:var(--greenbg)}
+.b-b{color:var(--blue);border-color:#2a4f86;background:var(--bluebg)}
+.b-y{color:var(--yel);border-color:#7a5a1d;background:var(--yelbg)}
+.b-r{color:var(--red);border-color:#7d2a33;background:var(--redbg)}
+.b-n{color:var(--t3);border-color:var(--line2);background:var(--s2)}
+.kpis{grid-template-columns:repeat(4,1fr)} .kpis.k5{grid-template-columns:repeat(5,1fr)}
+.kpi{padding:14px}
+.kpi .l{font-size:10px;letter-spacing:.12em;color:var(--t3);display:flex;align-items:center;gap:6px}
+.kpi .v{font-family:var(--disp);font-size:24px;margin:8px 0 4px}
+.kpi .d{font-size:11px;color:var(--green)} .kpi .d.dn{color:var(--red)} .kpi .d.nt{color:var(--t3)}
+.kpi svg{display:block;margin-top:8px}
+.fun{display:flex;flex-direction:column;gap:9px}
+.fr{display:grid;grid-template-columns:170px 1fr 64px 48px;align-items:center;gap:10px}
+.fr .lbl{color:var(--t2)}
+.bar{height:18px;background:var(--s2);border-radius:4px;overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--acc2),var(--acc));border-radius:4px;animation:grow 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{width:0!important}}
+.fr .num{text-align:right;font-weight:500} .fr .pc{text-align:right;color:var(--t3)}
+.fr.loss .lbl{color:var(--red)} .fr.loss i{background:repeating-linear-gradient(45deg,#3a1820 0 6px,#2a1218 6px 12px)}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:.1em;color:var(--t4);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #1b1b23;color:var(--t2)}
+td.r,th.r{text-align:right}
+td b{color:var(--t);font-weight:500}
+tr.cl td{cursor:pointer} tr.cl:hover td{background:#16161d}
+tr.gr td{background:#15141f}
+.kw{color:var(--acc);font-weight:500}
+.ava{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#c86dd7,#3023ae);display:inline-block;flex:none;vertical-align:middle}
+.alert{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #1b1b23;color:var(--t2)}
+.alert:last-child{border:0} .alert .t{color:var(--t4);margin-left:auto;white-space:nowrap}
+.gdot{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
+/* accounts */
+.accs{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+.alist{position:sticky;top:0}
+.alist .tools{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.alist .tools .inp{flex:1;padding:4px 8px}
+.grp{display:flex;align-items:center;gap:8px;padding:9px 12px 6px;font-size:10px;letter-spacing:.12em;color:var(--t3);cursor:pointer}
+.grp .n{margin-left:auto;color:var(--t4);letter-spacing:0}
+.grp .sum{color:var(--t4);letter-spacing:0}
+.ai{display:flex;gap:10px;align-items:center;padding:8px 12px 8px 22px;cursor:pointer;border-left:2px solid transparent}
+.ai:hover{background:#16161d}
+.ai.on{background:var(--accbg);border-left-color:var(--acc)}
+.ai .nm{color:var(--t)} .ai .mt{color:var(--t3);font-size:11px}
+.ai .badge{margin-left:auto}
+.addg{padding:9px 12px;color:var(--t3);border-top:1px solid var(--line);cursor:pointer}
+.addg:hover{color:var(--acc)}
+.ahead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.ahead .ava{width:38px;height:38px}
+.ahead h2{font-family:var(--disp);font-weight:400;font-size:18px}
+.ahead .mt{color:var(--t3)}
+.subtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.subtabs span{padding:8px 14px;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs span:hover{color:var(--t)}
+.subtabs span.on{color:var(--t);border-bottom-color:var(--acc)}
+.subtabs .c{font-size:10px;color:var(--t4);margin-left:5px}
+.pane{display:none} .pane.on{display:block;animation:in .25s ease}
+.kv{display:grid;grid-template-columns:170px 1fr}
+.kv div{padding:8px 0;border-bottom:1px solid #1b1b23} .kv div:nth-child(odd){color:var(--t3)}
+.chk{display:flex;align-items:center;gap:8px;padding:5px 0;color:var(--t2)}
+.chk .ok{color:var(--green)} .chk .no{color:var(--red)}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:10px;letter-spacing:.1em;color:var(--t3);display:flex;gap:6px;align-items:center}
+.inp{background:var(--bg2);border:1px solid var(--line2);border-radius:6px;padding:7px 10px;color:var(--t);font:inherit}
+.row{display:flex;gap:10px;align-items:center}
+.tog{width:28px;height:16px;border-radius:9px;background:var(--acc2);position:relative;flex:none;display:inline-block}
+.tog::after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.tog.off{background:var(--s3)} .tog.off::after{right:auto;left:2px;background:var(--t3)}
+/* keys */
+.kwrap{display:grid;grid-template-columns:220px 1fr 270px;gap:14px;align-items:start}
+.klist .fi{padding:10px 12px;border-bottom:1px solid #1b1b23;cursor:pointer}
+.klist .fi.on{background:var(--accbg);box-shadow:inset 2px 0 var(--acc)}
+.klist .fi .t2{display:flex;align-items:center;gap:6px}
+.klist .fi .mt{color:var(--t3);font-size:11px;margin-top:3px}
+.chain{display:flex;flex-direction:column}
+.step{background:var(--s1);border:1px solid var(--line);border-radius:8px}
+.step.dim{opacity:.92;border-style:dashed}
+.step .sh{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.sn{font-family:var(--disp);font-size:11px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--accbg);color:var(--acc);border:1px solid var(--acc2);flex:none}
+.step .st{color:var(--t);font-weight:500}
+.step .sb{padding:10px 14px}
+.link{width:2px;height:20px;background:linear-gradient(var(--acc2),var(--line2));margin:0 auto;position:relative}
+.link span{position:absolute;left:12px;top:2px;white-space:nowrap;font-size:10px;color:var(--t4)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--s2);border:1px solid var(--line2);border-radius:4px;padding:3px 8px;color:var(--t)}
+.chip.ac{border-color:var(--acc2);color:var(--acc);background:var(--accbg)}
+.chip.ghost{color:var(--t3);border-style:dashed;background:transparent;cursor:pointer}
+.chip.bt{border-color:#4f5bff;color:#9aa5ff;border-radius:12px;font-size:10.5px}
+.var{display:grid;grid-template-columns:22px 1fr 100px 92px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #1b1b23}
+.var:last-child{border:0}
+.var .L{font-family:var(--disp);font-size:11px;color:var(--acc)}
+.var .tx{color:var(--t2)}
+.var .w{display:flex;align-items:center;gap:6px;color:var(--t3)} .var .w .bar{height:6px;flex:1}
+.var .res{text-align:right;color:var(--t3)} .var .res b{color:var(--t);font-weight:500}
+.var.win .res b{color:var(--green)}
+.add{border:1px dashed var(--line2);border-radius:8px;padding:9px;text-align:center;color:var(--t3);cursor:pointer}
+.add:hover{color:var(--acc);border-color:var(--acc2)}
+.branches{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.br{border:1px solid var(--line);border-radius:8px;background:var(--bg2)}
+.br .bh{padding:7px 10px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;color:var(--t)}
+.br .bb{padding:9px 10px;color:var(--t2);line-height:1.5}
+.phone{background:#000;border:1px solid var(--line2);border-radius:26px;padding:14px 12px;position:sticky;top:0}
+.phone .ph{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid #1d1d1d;margin-bottom:8px}
+.phone .seg{margin-bottom:8px;width:100%} .phone .seg span{flex:1;text-align:center}
+.msg{max-width:84%;padding:8px 11px;border-radius:16px;margin:6px 0;line-height:1.45;font-size:11.5px}
+.msg.in{background:#262626;color:#eee;border-bottom-left-radius:4px}
+.msg.out{background:linear-gradient(135deg,#7a4dff,#4f5bff);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.qr{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0}
+.qr span{border:1px solid #4f5bff;color:#9aa5ff;border-radius:14px;padding:4px 10px;font-size:11px}
+.sys{text-align:center;color:#666;font-size:10px;margin:8px 0}
+.chart{display:flex;align-items:flex-end;gap:5px;height:120px;padding-top:6px}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;position:relative}
+.chart .c i{display:block;border-radius:2px 2px 0 0;animation:up .8s cubic-bezier(.2,.8,.2,1) both}
+.chart .c i.a{background:var(--acc)} .chart .c i.b{background:#3a3470}
+@keyframes up{from{height:0!important}}
+.chart .c em{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-style:normal;font-size:9.5px;color:var(--t4)}
+.lg{display:flex;gap:14px;color:var(--t3);font-size:11px;margin-left:auto;letter-spacing:0}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.dl{font-size:10px;margin-left:4px;white-space:nowrap}
+.dl.up{color:var(--green)} .dl.dn{color:var(--red)} .dl.nt{color:var(--t4)}
+.kpi .d.up{color:var(--green)}
+.arch{display:flex;align-items:center;gap:7px;color:var(--t3);cursor:pointer}
+.gsel{position:relative}
+.gsel .sel{cursor:pointer}
+.gmenu{display:none;position:absolute;right:0;top:32px;z-index:30;min-width:240px;background:#17171f;border:1px solid var(--line2);border-radius:8px;padding:4px;box-shadow:0 12px 30px #000a}
+.gsel.open .gmenu{display:block}
+.gmenu div{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:5px;color:var(--t2);cursor:pointer}
+.gmenu div:hover{background:var(--s3);color:var(--t)}
+.gmenu div.on{color:var(--t);background:var(--accbg)}
+.gmenu div .n{margin-left:auto;color:var(--t4);font-size:10px}
+.car{display:inline-block;width:12px;color:var(--t3);transition:transform .15s}
+tr.gr.open .car{transform:rotate(90deg)}
+tr.gr{cursor:pointer}
+tr.ch{display:none} tr.ch.show{display:table-row}
+tr.ch td:first-child{padding-left:30px}
+.go{color:var(--t4);font-size:10px;margin-left:8px} tr.gr:hover .go{color:var(--acc)}
+tr.arc td{opacity:.6}
+.daily{max-height:420px;overflow:auto}
+.daily th{position:sticky;top:0;background:var(--s1)}
+.daily td.day{color:var(--t);white-space:nowrap} .daily td.day span{color:var(--t4);margin-left:6px}
+.daily tr.tot td{border-top:1px solid var(--line2);color:var(--t);font-weight:500;background:#15141f}
+.daily tr.dead td{color:var(--t4)}
+.grp.toggle{cursor:pointer} .grp .car{width:10px}
+.archlist{display:none} .archlist.show{display:block}
+.ai.arc .nm,.ai.arc .ava{opacity:.55}
+.alist{display:flex;flex-direction:column;max-height:calc(100vh - 110px)}
+.srch{flex:1;position:relative;display:flex}
+.srch .inp{flex:1;padding:5px 8px;padding-right:58px}
+.srch kbd{position:absolute;right:6px;top:5px;font:10px var(--mono);color:var(--t3);border:1px solid var(--line2);border-radius:4px;padding:1px 5px;cursor:pointer;background:var(--s2)}
+.tools2{display:flex;flex-direction:column;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.tools2 .seg{display:flex} .tools2 .seg span{flex:1;text-align:center}
+.tools2 .seg b{color:var(--yel);font-weight:500;margin-left:5px}
+.nsel{background:var(--s1);border:1px solid var(--line2);border-radius:6px;padding:5px 8px;color:var(--t);font:inherit}
+.lhead,.ar{display:grid;grid-template-columns:52px 1fr 58px 10px;gap:8px;align-items:center;padding:0 12px}
+.lhead{font-size:9.5px;letter-spacing:.1em;color:var(--t4);padding-top:7px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.lhead [data-s]{cursor:pointer} .lhead .on{color:var(--t2)} .lhead .r{text-align:right}
+.dense{overflow:auto;flex:1}
+.ar{height:27px;cursor:pointer;border-left:2px solid transparent;padding-left:10px}
+.ar:hover{background:#16161d}
+.ar.on{background:var(--accbg);border-left-color:var(--acc)}
+.ar.arc{opacity:.55}
+.aid{font-weight:700;color:var(--t);letter-spacing:.04em;font-size:11.5px}
+.aid mark{background:var(--acc2);color:#fff;border-radius:2px}
+.ah{color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.ah .gdot{width:6px;height:6px}
+.ar.on .ah{color:var(--t)}
+.ak{text-align:right;color:var(--t3)}
+.sd{width:7px;height:7px;border-radius:50%}
+.sd.ok{background:var(--green)} .sd.token{background:var(--yel)} .sd.err{background:var(--red);box-shadow:0 0 6px var(--red)} .sd.arc{background:var(--t4)}
+.lfoot{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-top:1px solid var(--line);color:var(--t4)}
+.addg2{color:var(--t3);cursor:pointer;display:flex;align-items:center} .addg2:hover{color:var(--acc)}
+.empty{padding:16px 12px;color:var(--t4)}
+.idb{font-family:var(--disp);font-size:14px;color:#fff;background:var(--acc2);border:1px solid var(--acc);border-radius:6px;padding:7px 10px;letter-spacing:.04em}
+.stepper{display:flex;align-items:center;gap:6px;color:var(--t3);margin-left:14px}
+.stepper .btn{padding:3px 9px} .stepper .btn:disabled{opacity:.3;cursor:default}
+.pal{display:none;position:fixed;inset:0;background:#05050899;z-index:50;align-items:flex-start;justify-content:center;padding-top:14vh}
+.pal.show{display:flex}
+.pbox{width:460px;background:#15151c;border:1px solid var(--acc2);border-radius:10px;padding:10px;box-shadow:0 20px 60px #000c}
+.pbox>.inp{width:100%;font-size:14px;padding:10px 12px}
+.pr{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:6px;color:var(--t2);cursor:pointer}
+.pr:hover,.pr.on{background:var(--accbg);color:var(--t)}
+.pg{display:flex;gap:6px;align-items:center;color:var(--t4);font-size:11px}
+.phint{color:var(--t4);font-size:10px;padding:6px 10px 2px}
+#dtable .aid{margin-right:8px}
+.gwrap{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start}
+tr.gon td{background:var(--accbg)}
+.sw{display:flex;gap:6px;padding:4px 0}
+.sw span{width:20px;height:20px;border-radius:5px;cursor:pointer;border:2px solid transparent}
+.sw span.on{border-color:#fff}
+.gmem{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg2)}
+.gmem .ar{grid-template-columns:52px 1fr 50px 14px;cursor:default}
+.rm{color:var(--t4);cursor:pointer;text-align:center} .rm:hover{color:var(--red)}
+.btn.danger{color:var(--red);border-color:#5a2028} .btn.danger:hover{background:var(--redbg)}
+.btn:disabled{opacity:.4;cursor:default}
+.hn mark,.pr mark{background:var(--acc2);color:#fff;border-radius:2px}
+.ah .hn{overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">ADMIN<b>·ab</b></div>
+    <div class="crumb" id="crumb">Обзор</div>
+    <div class="sp"></div>
+    <div class="conn"><span class="dot"></span>connected</div>
+    <button class="btn">↪ Logout</button>
+  </header>
+
+  <aside class="side">
+    <h6>РАБОТА</h6>
+    <div class="nav on" data-s="dash"><span class="ico">◧</span>Обзор</div>
+    <div class="nav" data-s="accounts"><span class="ico">◯</span>Аккаунты<span class="n" id="navAcc"></span></div>
+    <div class="nav" data-s="groups"><span class="ico">▦</span>Группы<span class="n" id="navGr"></span></div>
+    <h6>КОНТРОЛЬ</h6>
+    <div class="nav" data-s="log"><span class="ico">!</span>Журнал<span class="n r">3</span></div>
+  </aside>
+
+  <main>
+  <!-- ================= ОБЗОР ================= -->
+  <section class="screen on" id="dash">
+    <div class="head">
+      <h1>Обзор</h1>
+      <span class="q" data-tip="Переключатель группы управляет всем экраном. «Все группы»: карточки по всем аккаунтам, в таблице группы, каждая разворачивается. Одна группа: карточки по ней, в таблице её аккаунты. Стрелки сравнивают с таким же прошлым периодом. Цифры условные.">?</span>
+      <div class="sp"></div>
+      <label class="arch" id="archToggle"><span class="tog off" id="archTog"></span>+ архив<span class="q" data-tip="Архивные аккаунты не попадают в обзор. Включите, чтобы учесть их в прошлых периодах: до даты архива их статистика сохранена.">?</span></label>
+      <div class="gsel" id="gsel"><div class="sel"><small>ГРУППА</small><span class="gdot" id="gdot"></span><span id="gname">Все группы</span><i>▾</i></div><div class="gmenu" id="gmenu"></div></div>
+      <div class="seg" id="dper"><span data-d="1">Сегодня</span><span class="on" data-d="7">7 дней</span><span data-d="30">30 дней</span><span>Период</span></div>
+    </div>
+    <div class="grid kpis" id="dkpi"></div>
+    <div class="card" style="margin-top:14px"><h3 id="dtitle"></h3><div class="cb"><table id="dtable"></table></div></div>
+  </section>
+
+  <!-- ================= АККАУНТЫ ================= -->
+  <section class="screen" id="accounts">
+    <div class="accs">
+      <div class="card alist">
+        <div class="tools"><div class="srch"><input class="inp" id="aq" placeholder="ID или @ник"><kbd title="Быстрый переход по ID">Ctrl K</kbd></div><button class="btn pri" title="Подключить аккаунт через Meta">+</button></div>
+        <div class="tools2">
+          <select class="nsel" id="lg"></select>
+          <div class="seg" id="lst"><span data-f="all" class="on">Все</span><span data-f="bad">Проблемы<b id="badN"></b></span><span data-f="arch">Архив</span></div>
+        </div>
+        <div class="lhead"><span data-s="id" class="on">ID ↓</span><span>АККАУНТ</span><span data-s="k" class="r">КЛЮЧИ 7Д</span><span></span></div>
+        <div id="alist" class="dense"></div>
+        <div class="lfoot"><span id="lcount"></span><span class="addg2">+ группа<span class="q" style="margin-left:6px" data-tip="Группу можно создать руками или из кластера INFLUA: тогда в неё сами попадут аккаунты блогеров этого кластера.">?</span></span></div>
+      </div>
+
+      <div>
+        <div class="ahead" id="ahead"></div>
+        <div class="subtabs" id="atabs">
+          <span class="on" data-p="p-stat">Статистика</span>
+          <span data-p="p-keys">Ключи<span class="c">3</span></span>
+          <span data-p="p-dm">Воронка директа</span>
+          <span data-p="p-set">Подключение</span>
+        </div>
+
+        <!-- Статистика аккаунта -->
+        <div class="pane on" id="p-stat">
+          <div class="row" style="margin-bottom:12px"><span class="note" id="archNote"></span><div class="sp"></div><div class="seg" id="aper"><span data-d="1">Сегодня</span><span class="on" data-d="7">7 дней</span><span data-d="30">30 дней</span><span>Период</span></div></div>
+          <div class="grid kpis k5" id="akpi"></div>
+          <div class="grid" style="grid-template-columns:1fr 1.2fr;margin-top:14px">
+            <div class="card"><h3>ПУТЬ ПО ШАГАМ<span class="q" data-tip="Сколько людей дошли до каждого шага. Переходы по ссылке не считаются: их Instagram не отдаёт.">?</span></h3>
+              <div class="cb fun" id="afun"></div>
+            </div>
+            <div class="card"><h3>ПО КЛЮЧАМ</h3>
+              <div class="cb"><table>
+                <tr><th>КЛЮЧ</th><th>ПРОДУКТ</th><th class="r">КОММЕНТЫ</th><th class="r">ДИРЕКТ</th><th class="r">ОТВЕТОВ</th><th class="r">НАЖАЛИ</th></tr>
+                <tr class="cl"><td class="kw">KNEES</td><td>гайд «Колени»</td><td class="r"><b>214</b> <span class="dl up">▲ 14%</span></td><td class="r">61 <span class="dl up">▲ 5%</span></td><td class="r"><b>268</b> <span class="dl up">▲ 12%</span></td><td class="r">158 <span class="dl up">▲ 9%</span></td></tr>
+                <tr class="cl"><td class="kw">WEIGHT</td><td>вес после 60</td><td class="r"><b>71</b> <span class="dl dn">▼ 8%</span></td><td class="r">22 <span class="dl up">▲ 3%</span></td><td class="r"><b>90</b> <span class="dl dn">▼ 6%</span></td><td class="r">38 <span class="dl dn">▼ 11%</span></td></tr>
+                <tr class="cl"><td class="kw">SLEEP</td><td>сон без таблеток</td><td class="r"><b>31</b> <span class="dl up">▲ 40%</span></td><td class="r">13 <span class="dl nt">0%</span></td><td class="r"><b>42</b> <span class="dl up">▲ 31%</span></td><td class="r">23 <span class="dl up">▲ 28%</span></td></tr>
+              </table></div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px"><h3>ПО ДНЯМ<span class="q" data-tip="Свежий день сверху. Стрелка в ячейке — сравнение с предыдущим днём. «Не доставлено» растёт красным: это плохо.">?</span></h3>
+            <div class="cb daily"><table id="adaily"></table></div>
+          </div>
+        </div>
+
+        <!-- Ключи аккаунта -->
+        <div class="pane" id="p-keys">
+          <div class="kwrap">
+            <div class="card klist">
+              <h3>КЛЮЧИ АККАУНТА<span class="q" data-tip="У каждого ключа своя воронка. Обычно ключ — это продукт: свой гайд, свой мануал, своя ссылка. Ключ можно скопировать на другой аккаунт и там поправить.">?</span></h3>
+              <div style="padding-top:8px">
+                <div class="fi on"><div class="t2"><span class="kw">KNEES</span><span class="tog" style="margin-left:auto"></span></div><div class="mt">гайд «Колени без таблеток»</div></div>
+                <div class="fi"><div class="t2"><span class="kw">WEIGHT</span><span class="tog" style="margin-left:auto"></span></div><div class="mt">вес после 60</div></div>
+                <div class="fi"><div class="t2"><span class="kw">SLEEP</span><span class="tog off" style="margin-left:auto"></span></div><div class="mt">сон без таблеток</div></div>
+                <div class="fi" style="color:var(--t3)">+ ключ<span class="q" style="margin-left:8px" data-tip="Новый ключ: пустой, копия с другого аккаунта или офер блогера из INFLUA (слово, обещание, ссылка).">?</span></div>
+              </div>
+            </div>
+
+            <div class="chain">
+              <div class="step">
+                <div class="sh"><span class="sn">1</span><span class="st">Ключ</span><span class="sp"></span><span class="q" data-tip="Ключ ловится и в комментариях, и в директе. Если человек написал ключ сразу в директ, шаг 2 пропускается и воронка начинается с шага 3.">?</span></div>
+                <div class="sb">
+                  <div class="field"><label>СЛОВА</label><div class="chips"><span class="chip ac">KNEES</span><span class="chip ac">knee</span><span class="chip ac">колени</span><span class="chip ghost">+ слово</span></div></div>
+                  <div class="row" style="gap:18px;flex-wrap:wrap">
+                    <div class="field" style="margin:0"><label>СОВПАДЕНИЕ<span class="q" data-tip="«+ опечатки» ловит kness, KNEES!!, knes.">?</span></label><div class="seg"><span>точное</span><span class="on">содержит</span><span>+ опечатки</span></div></div>
+                    <div class="field" style="margin:0"><label>ПОСТЫ</label><div class="seg"><span class="on">все</span><span>выбранные</span></div></div>
+                    <div class="field" style="margin:0"><label>ПОВТОР<span class="q" data-tip="Один человек получает эту воронку не чаще, чем раз в указанный срок. Повторный ключ не тратит отправку.">?</span></label><div class="seg"><span>раз навсегда</span><span class="on">раз в 14 д</span></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="link"><span>ключ в комментарии</span></div>
+              <div class="step">
+                <div class="sh"><span class="sn">2</span><span class="st">Ответ под комментарием</span><span class="badge b-n">только для комментариев</span><span class="sp"></span><span class="q" data-tip="Варианты чередуются: сотня одинаковых ответов под постом выглядит как бот.">?</span></div>
+                <div class="sb">
+                  <div class="var"><span class="L">A</span><span class="tx">Sent it to your DMs 💌</span><span class="w"><div class="bar"><i style="width:40%"></i></div>40%</span><span class="res"><b>124</b> отпр.</span></div>
+                  <div class="var"><span class="L">B</span><span class="tx">Done! Check your messages, {first_name}</span><span class="w"><div class="bar"><i style="width:40%"></i></div>40%</span><span class="res"><b>121</b></span></div>
+                  <div class="var"><span class="L">C</span><span class="tx">On its way 🙌</span><span class="w"><div class="bar"><i style="width:20%"></i></div>20%</span><span class="res"><b>64</b></span></div>
+                </div>
+              </div>
+              <div class="link"><span>пауза 20–90 с · ключ в директ приходит сразу сюда</span></div>
+              <div class="step">
+                <div class="sh"><span class="sn">3</span><span class="st">Сообщение в директ</span><span class="sp"></span><span class="q" data-tip="Ссылку лучше давать после нажатия кнопки: нажатие считается ответом человека и открывает окно переписки. Правила окна сверить с документацией Meta.">?</span></div>
+                <div class="sb">
+                  <div class="var win"><span class="L">A</span><span class="tx">Hi {first_name}! Here's the knee guide I promised. Tap below 👇 <span class="chip bt">Send me the guide</span></span><span class="w"><div class="bar"><i style="width:60%"></i></div>60%</span><span class="res"><b>61%</b> нажали</span></div>
+                  <div class="var"><span class="L">B</span><span class="tx">Hey! How long have your knees been bothering you? <span class="chip bt">&lt;1 year</span> <span class="chip bt">1–5</span> <span class="chip bt">5+</span></span><span class="w"><div class="bar"><i style="width:40%"></i></div>40%</span><span class="res"><b>49%</b> нажали</span></div>
+                </div>
+              </div>
+              <div class="link"><span>нажал кнопку</span></div>
+              <div class="step">
+                <div class="sh"><span class="sn">4</span><span class="st">Выдача</span><span class="sp"></span><span class="badge b-g">ссылка открывается</span></div>
+                <div class="sb">
+                  <div class="field"><label>ТЕКСТ</label><div class="inp">Here you go 💛 {link}</div></div>
+                  <div class="field" style="margin:0"><label>ССЫЛКА</label><div class="inp">https://go.site/knees</div></div>
+                </div>
+              </div>
+              <div class="link"><span>не нажал за 6 ч</span></div>
+              <div class="step dim">
+                <div class="sh"><span class="sn">5</span><span class="st">Напоминание</span><span class="sp"></span><span class="tog off"></span></div>
+                <div class="sb"><div class="var"><span class="L">A</span><span class="tx">Still want the guide? Just tap the button above 🙂</span><span class="w"><div class="bar"><i style="width:100%"></i></div>100%</span><span class="res">выкл</span></div></div>
+              </div>
+              <div class="link"></div>
+              <div class="add">+ шаг</div>
+            </div>
+
+            <div class="phone">
+              <div class="ph"><span class="ava"></span><div style="color:#fff">wanda.after60</div></div>
+              <div class="seg"><span class="on">из комментария</span><span>из директа</span></div>
+              <div class="sys">ответ на ваш комментарий</div>
+              <div class="msg in">KNEES 🙏</div>
+              <div class="msg out">Hi Linda! Here's the knee guide I promised. Tap below 👇</div>
+              <div class="qr"><span>Send me the guide</span></div>
+              <div class="msg in">Send me the guide</div>
+              <div class="msg out">Here you go 💛 go.site/knees</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Воронка директа -->
+        <div class="pane" id="p-dm">
+          <div class="kwrap" style="grid-template-columns:1fr 270px">
+            <div class="chain">
+              <div class="step">
+                <div class="sh"><span class="sn">0</span><span class="st">Входящее сообщение</span><span class="sp"></span><span class="q" data-tip="Сначала сообщение проверяется на ключи аккаунта. Есть ключ — работает воронка ключа без шага «ответ под комментарием». Ключа нет — работает эта воронка.">?</span></div>
+                <div class="sb"><div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip ac">есть ключ</span><span style="color:var(--t3)">→ воронка ключа</span><span style="width:20px"></span><span class="chip">нет ключа</span><span style="color:var(--t3)">→ ниже</span></div></div>
+              </div>
+              <div class="link"><span>пауза 15–60 с</span></div>
+              <div class="step">
+                <div class="sh"><span class="sn">1</span><span class="st">Приветствие с вопросом</span><span class="sp"></span><span class="badge b-n">2 варианта</span></div>
+                <div class="sb">
+                  <div class="var win"><span class="L">A</span><span class="tx">Hi! I'm away right now, but I can send you my free knee guide. Want it? <span class="chip bt">Yes, please</span> <span class="chip bt">No, thanks</span></span><span class="w"><div class="bar"><i style="width:50%"></i></div>50%</span><span class="res"><b>58%</b> «да»</span></div>
+                  <div class="var"><span class="L">B</span><span class="tx">Hey, thanks for writing 💛 Can't reply live now. Would a free guide help? <span class="chip bt">Yes</span> <span class="chip bt">No</span></span><span class="w"><div class="bar"><i style="width:50%"></i></div>50%</span><span class="res"><b>47%</b> «да»</span></div>
+                </div>
+              </div>
+              <div class="link"><span>ответ человека</span></div>
+              <div class="branches">
+                <div class="br"><div class="bh"><span class="chip bt">Yes</span>или «да», «want»</div><div class="bb">Here it is 💛 {link}<div style="margin-top:6px"><span class="badge b-g">ВЫДАЧА</span> <span style="color:var(--t3)">ключ KNEES</span></div></div></div>
+                <div class="br"><div class="bh"><span class="chip bt">No</span>или «нет»</div><div class="bb">No problem! I'll write back when I'm online 🙂</div></div>
+                <div class="br"><div class="bh">Что-то другое</div><div class="bb">Бот молчит.<span class="q" style="margin-left:6px" data-tip="Такие сообщения попадают в счётчик «не подошли под воронку». По ним видно, какие ответы стоит добавить.">?</span></div></div>
+              </div>
+              <div class="link"></div>
+              <div class="add">+ шаг · + ветка</div>
+            </div>
+            <div>
+              <div class="phone">
+                <div class="ph"><span class="ava"></span><div style="color:#fff">wanda.after60</div></div>
+                <div class="msg in">hi, i love your videos!</div>
+                <div class="msg out">Hi! I'm away right now, but I can send you my free knee guide. Want it?</div>
+                <div class="qr"><span>Yes, please</span><span>No, thanks</span></div>
+                <div class="msg in">Yes, please</div>
+                <div class="msg out">Here it is 💛 go.site/knees</div>
+              </div>
+              <div class="card" style="margin-top:14px"><h3>ПРАВИЛА</h3><div class="cb">
+                <div class="chk"><span class="tog"></span>Только первое сообщение человека</div>
+                <div class="chk"><span class="tog"></span>Молчать, если в переписке уже писал человек</div>
+                <div class="chk"><span class="tog off"></span>Только в рабочие часы</div>
+                <div class="chk"><span class="tog"></span>Стоп-слова: stop<span class="q" data-tip="После стоп-слова бот больше никогда не пишет этому человеку.">?</span></div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Подключение -->
+        <div class="pane" id="p-set">
+          <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
+            <div class="card"><h3>ПОДКЛЮЧЕНИЕ<span class="sp"></span><span class="badge b-g">РАБОТАЕТ</span></h3><div class="cb kv">
+              <div>Instagram ID</div><div>17841400000000000</div>
+              <div>Тип аккаунта</div><div>Professional · Creator</div>
+              <div>Токен</div><div>до 2027-01-10 <span class="badge b-n">продлится сам</span></div>
+              <div>Вебхук</div><div><span class="dot"></span> событие 14 с назад</div>
+              <div>Лимит API</div><div>занято 12%</div>
+              <div>Прокси</div><div>свой · проверен 09:40</div>
+            </div></div>
+            <div class="card"><h3>ПРАВА ПРИЛОЖЕНИЯ<span class="q" data-tip="Проверяются при каждом запуске. Названия прав сверить с актуальной версией API.">?</span></h3><div class="cb">
+              <div class="chk"><span class="ok">✓</span>instagram_business_basic</div>
+              <div class="chk"><span class="ok">✓</span>instagram_business_manage_comments</div>
+              <div class="chk"><span class="ok">✓</span>instagram_business_manage_messages</div>
+              <div class="chk"><span class="no">✕</span>доступ к сообщениям в настройках аккаунта</div>
+            </div></div>
+            <div class="card"><h3>ИДЕНТИФИКАТОР И ГРУППА</h3><div class="cb">
+              <div class="field"><label>ИДЕНТИФИКАТОР<span class="q" data-tip="Задаётся вручную: буквы и цифры, как в вашей нумерации блогеров. Должен быть уникальным, по нему работают поиск и быстрый переход Ctrl+K.">?</span></label><div class="row"><input class="inp" id="idEdit" style="width:120px;font-weight:700;letter-spacing:.05em"><span class="badge b-g">свободен</span></div></div>
+              <div class="field"><label>ГРУППА</label><div class="sel"><span class="gdot" style="background:#8b7bff"></span>Суставы 60+<i>▾</i></div></div>
+              <div class="field" style="margin:0"><label>БЛОГЕР INFLUA<span class="q" data-tip="Привязка нужна, чтобы взять оферы блогера как ключи и чтобы статистика ключей вернулась в INFLUA по постам.">?</span></label><div class="inp">#014 Wanda</div></div>
+            </div></div>
+            <div class="card"><h3>ПОВЕДЕНИЕ</h3><div class="cb">
+              <div class="field"><label>РАБОЧИЕ ЧАСЫ</label><div class="inp">08:00 – 22:00 · America/New_York</div></div>
+              <div class="chk"><span class="tog"></span>Пауза перед ответом, как у человека</div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ГРУППЫ ================= -->
+  <section class="screen" id="groups">
+    <div class="head"><h1>Группы</h1><span class="q" data-tip="Группа — набор аккаунтов одной тематики. Аккаунт состоит ровно в одной группе или «без группы». По группе считаются обзор и фильтр списка аккаунтов.">?</span><div class="sp"></div><button class="btn pri" id="gNew">+ Группа</button></div>
+    <div class="gwrap">
+      <div class="card">
+        <div class="cb" style="padding-top:6px"><table id="gtable"></table></div>
+      </div>
+      <div class="card" id="gedit"></div>
+    </div>
+  </section>
+
+  <!-- ================= ЖУРНАЛ ================= -->
+  <section class="screen" id="log">
+    <div class="head"><h1>Журнал</h1><span class="q" data-tip="Каждая отправка и каждый отказ. Одинаковые ошибки собраны в одну строку со счётчиком.">?</span><div class="sp"></div><div class="sel"><small>ГРУППА</small>Все<i>▾</i></div><div class="seg"><span class="on">все</span><span>ошибки</span><span>отправки</span></div></div>
+    <div class="card"><div class="cb"><table>
+      <tr><th>ВРЕМЯ</th><th>АККАУНТ</th><th>СОБЫТИЕ</th><th>ПОДРОБНО</th><th class="r">РАЗ</th></tr>
+      <tr><td>12:40</td><td>@wanda.after60</td><td><span class="badge b-y">ЛИМИТ API</span></td><td>отправки отложены, повтор через 10 мин</td><td class="r"><b>41</b></td></tr>
+      <tr><td>11:15</td><td>@cari.garden</td><td><span class="badge b-r">НЕ ДОСТАВЛЕНО</span></td><td>у человека закрыты сообщения</td><td class="r"><b>17</b></td></tr>
+      <tr><td>10:02</td><td>@loretta.glow</td><td><span class="badge b-r">ССЫЛКА</span></td><td>ключ SKIN: ссылка отвечает 404</td><td class="r"><b>1</b></td></tr>
+      <tr><td>09:58</td><td>@wanda.after60</td><td><span class="badge b-g">ОТПРАВЛЕНО</span></td><td>KNEES · вариант A · linda_m55</td><td class="r">1</td></tr>
+      <tr><td>09:40</td><td>@cheryl.walks</td><td><span class="badge b-b">ТОКЕН</span></td><td>до конца действия 4 дня</td><td class="r">1</td></tr>
+    </table></div></div>
+  </section>
+  </main>
+</div>
+<div class="pal" id="pal"><div class="pbox"><input class="inp" id="palq" placeholder="ID или ник: J014, 35, rose"><div id="palres"></div><div class="phint">Enter — открыть · Esc — закрыть</div></div></div>
+<script>
+/* ---------- данные макета (условные) ---------- */
+const GR=['linear-gradient(135deg,#c86dd7,#3023ae)','linear-gradient(135deg,#f7b267,#a23b72)','linear-gradient(135deg,#7ee8fa,#2e5bff)','linear-gradient(135deg,#999,#333)','linear-gradient(135deg,#b8f2a0,#2b7a3d)','linear-gradient(135deg,#ffd166,#ef476f)','linear-gradient(135deg,#a0c4ff,#6a4c93)'];
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return seed/2147483647}}
+const GROUPS=[
+ {id:'j',name:'Суставы 60+',color:'#8b7bff',cluster:true,pre:'J',acc:[
+   {h:'@wanda.after60',b:[30,9,7],st:'ok'},{h:'@cheryl.walks',b:[18,6,5],st:'token'},{h:'@cari.garden',b:[15,5,6],st:'ok'},
+   {h:'@maureen.knits',b:[10,3,2],st:'ok'},{h:'@traci.moves',b:[12,4,3],arch:9}],more:44},
+ {id:'s',name:'Кожа 50+',color:'#3ddc97',cluster:true,pre:'SK',acc:[
+   {h:'@loretta.glow',b:[14,4,4],st:'ok'},{h:'@tess.daily',b:[11,3,3],st:'ok'},{h:'@wilma.skin',b:[9,3,2],st:'ok'},{h:'@gail.at55',b:[7,2,3],st:'ok'}],more:37},
+ {id:'t',name:'Тест прогрева',color:'#f2b84b',pre:'TP',acc:[
+   {h:'@donna.walks',b:[4,1,1],st:'ok'},{h:'@june.home',b:[3,1,1],st:'ok'},{h:'@irene.bakes',b:[2,1,0],st:'ok'}],more:27},
+];
+{const FN=['linda','susan','karen','nancy','betty','helen','sandra','donna','carol','ruth','sharon','michelle','laura','sarah','kim','deb','joan','judy','rose','janet','gloria','teresa','ann','diane','alice','jean','julie','martha','lois','peggy'];
+ const SF=['.after60','.at58','_daily','.home','.walks','.garden','_glow','.moves','.knits','_bakes','.stretch','_life'];
+ const r=rng(42);
+ GROUPS.forEach(g=>{for(let i=0;i<g.more;i++){const x=r(), st=x<.05?'err':x<.1?'token':'ok';
+   g.acc.push({h:'@'+FN[Math.floor(r()*FN.length)]+SF[Math.floor(r()*SF.length)]+(i%3?'':Math.floor(r()*90+10)),b:[Math.round(3+r()*16),Math.round(1+r()*5),Math.round(r()*5)],st,...(r()<.06?{arch:Math.floor(4+r()*40)}:{})})}
+   g.acc.forEach((a,i)=>a.id=g.pre+String(i+1).padStart(3,'0'));});}
+const TODAY=new Date(2026,10,12), WD=['вс','пн','вт','ср','чт','пт','сб'];
+let gi=0; GROUPS.forEach(g=>g.acc.forEach(a=>{a.g=g;a.grad=GR[gi++%GR.length];a.days=series(a)}));
+const ALL=GROUPS.flatMap(g=>g.acc);
+/* день: [ключи коммент, ключи директ, без ключа, ответов, ответили, не доставлено] */
+function series(a){
+  const r=rng([...a.h].reduce((x,c)=>x+c.charCodeAt(0),7)*97), out=[];
+  for(let i=0;i<60;i++){
+    if(a.arch!==undefined && i<a.arch){out.push([0,0,0,0,0,0]);continue}
+    const f=(1+.25*Math.sin(i*.9+a.h.length)+r()*.25)*(1-i*.004);
+    const c=Math.round(a.b[0]*f), d=Math.round(a.b[1]*f), n=Math.round(a.b[2]*f*(.7+r()*.6));
+    const fail=Math.round((c+d+n)*(.02+r()*.04)), rep=Math.max(0,c+d+n-fail), ans=Math.round(rep*(.38+r()*.16));
+    out.push([c,d,n,rep,ans,fail]);
+  }
+  return out;
+}
+const sumDays=(a,from,n)=>a.days.slice(from,from+n).reduce((s,d)=>s.map((v,k)=>v+d[k]),[0,0,0,0,0,0]);
+const sumAcc=(list,from,n)=>list.reduce((s,a)=>sumDays(a,from,n).map((v,k)=>v+s[k]),[0,0,0,0,0,0]);
+const fmt=v=>v.toLocaleString('ru-RU');
+function dl(cur,prev,bad){ // bad: рост — плохо
+  if(!prev) return '<span class="dl nt">—</span>';
+  const p=Math.round((cur-prev)/prev*100); if(p===0) return '<span class="dl nt">0%</span>';
+  const good=bad?p<0:p>0; return `<span class="dl ${good?'up':'dn'}">${p>0?'▲':'▼'} ${Math.abs(p)}%</span>`;
+}
+function kpi(label,tip,cur,prev,sub,bad,red){
+  const p=prev?Math.round((cur-prev)/prev*100):0, good=bad?p<0:p>0;
+  return `<div class="card kpi"><div class="l">${label}${tip?`<span class="q" data-tip="${tip}">?</span>`:''}</div>
+  <div class="v"${red?' style="color:var(--red)"':''}>${fmt(cur)}</div>
+  <div class="d ${p===0?'nt':good?'up':'dn'}">${p===0?'= как раньше':(p>0?'▲ ':'▼ ')+Math.abs(p)+'%'} <span style="color:var(--t4)">к прошлым ${PER[per]}</span></div>
+  ${sub?`<div class="d nt" style="margin-top:2px">${sub}</div>`:''}</div>`;
+}
+const PER={1:'суткам',7:'7 дням',30:'30 дням'};
+/* ---------- обзор ---------- */
+let curG='all', per=7, arch=false, open=new Set();
+const visible=list=>list.filter(a=>arch||a.arch===undefined);
+function renderDash(){
+  const g=GROUPS.find(x=>x.id===curG), list=visible(g?g.acc:ALL);
+  const c=sumAcc(list,0,per), p=sumAcc(list,per,per), keys=c[0]+c[1], pk=p[0]+p[1];
+  document.getElementById('dkpi').innerHTML=
+    kpi('КЛЮЧЕЙ НАПИСАНО','Сколько раз люди написали ключ: в комментарии или сразу в директ.',keys,pk,`${fmt(c[0])} в комментах · ${fmt(c[1])} в директ`)+
+    kpi('ОТВЕТОВ ОТПРАВЛЕНО','Сколько сообщений бот отправил в директ: по ключам и по воронке директа.',c[3],p[3],`${Math.round(c[3]/(keys+c[2])*100)}% от входящих`)+
+    kpi('ОТВЕТИЛИ В ДИРЕКТ','Нажали кнопку или написали сообщение в ответ боту.',c[4],p[4],`${Math.round(c[4]/c[3]*100)}% от отправленных`)+
+    kpi('НЕ ДОСТАВЛЕНО','Закрыт директ, лимит API или истёк доступ. Причины — в «Журнале».',c[5],p[5],'',true,true);
+  const head=`<tr><th>${g?'АККАУНТ':'ГРУППА / АККАУНТ'}</th>${g?'':'<th class="r">АККАУНТОВ</th>'}<th class="r">КЛЮЧЕЙ</th><th class="r">БЕЗ КЛЮЧА</th><th class="r">ОТВЕТОВ</th><th class="r">ОТВЕТИЛИ</th><th class="r">НЕ ДОСТАВЛЕНО</th></tr>`;
+  const cells=(c,p)=>`<td class="r"><b>${fmt(c[0]+c[1])}</b>${dl(c[0]+c[1],p[0]+p[1])}</td><td class="r">${fmt(c[2])}${dl(c[2],p[2])}</td><td class="r"><b>${fmt(c[3])}</b>${dl(c[3],p[3])}</td><td class="r">${fmt(c[4])}${dl(c[4],p[4])}</td><td class="r">${fmt(c[5])}${dl(c[5],p[5],true)}</td>`;
+  const accRow=(a,child)=>`<tr class="cl ${child?'ch':''} ${child&&open.has(a.g.id)?'show':''} ${a.arch!==undefined?'arc':''}" data-g="${a.g.id}" data-h="${a.h}"><td><span class="aid">${a.id}</span> ${a.h}${a.arch!==undefined?' <span class="badge b-n">АРХИВ</span>':''}</td>${g?'':'<td></td>'}${cells(sumDays(a,0,per),sumDays(a,per,per))}</tr>`;
+  let rows='';
+  if(g){ rows=list.map(a=>accRow(a,false)).join(''); document.getElementById('dtitle').innerHTML=`АККАУНТЫ ГРУППЫ «${g.name.toUpperCase()}»<span class="q" data-tip="Клик по аккаунту открывает его статистику.">?</span>`; }
+  else{
+    document.getElementById('dtitle').innerHTML='ГРУППЫ<span class="q" data-tip="Клик по строке разворачивает группу. «открыть» переключает весь обзор на эту группу.">?</span>';
+    GROUPS.forEach(x=>{const l=visible(x.acc);
+      rows+=`<tr class="gr ${open.has(x.id)?'open':''}" data-gr="${x.id}"><td><span class="car">▸</span><span class="gdot" style="background:${x.color}"></span> <b>${x.name}</b> ${x.cluster?'<span class="badge b-b">кластер INFLUA</span>':''}<span class="go" data-open="${x.id}">открыть →</span></td><td class="r">${l.length}</td>${cells(sumAcc(l,0,per),sumAcc(l,per,per))}</tr>`+l.map(a=>accRow(a,true)).join('');});
+  }
+  document.getElementById('dtable').innerHTML=head+rows;
+}
+document.getElementById('dtable').onclick=e=>{
+  const o=e.target.closest('[data-open]'); if(o){setGroup(o.dataset.open);return}
+  const gr=e.target.closest('tr.gr'); if(gr){const id=gr.dataset.gr; open.has(id)?open.delete(id):open.add(id); renderDash(); return}
+  const ar=e.target.closest('tr[data-h]'); if(ar){selAcc(ar.dataset.h); go('accounts')}
+};
+function setGroup(id){curG=id; const g=GROUPS.find(x=>x.id===id);
+  document.getElementById('gname').textContent=g?g.name:'Все группы';
+  document.getElementById('gdot').style.background=g?g.color:'var(--acc)';
+  document.getElementById('gsel').classList.remove('open'); renderMenu(); renderDash();}
+function renderMenu(){
+  document.getElementById('gmenu').innerHTML=`<div data-g="all" class="${curG==='all'?'on':''}"><span class="gdot" style="background:var(--acc)"></span>Все группы<span class="n">${visible(ALL).length}</span></div>`+
+   GROUPS.map(g=>`<div data-g="${g.id}" class="${curG===g.id?'on':''}"><span class="gdot" style="background:${g.color}"></span>${g.name}<span class="n">${visible(g.acc).length}</span></div>`).join('');
+}
+document.querySelector('#gsel .sel').onclick=()=>document.getElementById('gsel').classList.toggle('open');
+document.getElementById('gmenu').onclick=e=>{const d=e.target.closest('[data-g]'); if(d) setGroup(d.dataset.g)};
+document.getElementById('archToggle').onclick=e=>{if(e.target.closest('.q'))return; arch=!arch; document.getElementById('archTog').classList.toggle('off',!arch); renderMenu(); renderDash()};
+document.querySelectorAll('#dper span[data-d]').forEach(s=>s.addEventListener('click',()=>{per=+s.dataset.d; renderDash()}));
+
+/* ---------- аккаунты ---------- */
+let cur=ALL[0], aper=7, lf='all', lg='all', lsort='id', q='';
+const isBad=a=>a.arch===undefined&&a.st!=='ok';
+function filtered(){
+  const s=q.trim().toLowerCase();
+  let l=ALL.filter(a=>lf==='arch'?a.arch!==undefined:lf==='bad'?isBad(a):a.arch===undefined);
+  if(lg!=='all') l=l.filter(a=>a.g.id===lg);
+  if(s) return l.filter(a=>hit(a,s)).sort((a,b)=>rank(a,s)-rank(b,s)||a.id.localeCompare(b.id,'en',{numeric:true}));
+  return lsort==='k'?l.sort((a,b)=>k7(b)-k7(a)):l.sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true}));
+}
+const norm=s=>s.trim().toLowerCase().replace(/^@/,'');
+const hit=(a,s)=>{s=norm(s); return a.id.toLowerCase().includes(s)||a.h.toLowerCase().includes(s)};
+const rank=(a,s)=>{s=norm(s); const id=a.id.toLowerCase(); return id===s?0:id.startsWith(s)?1:id.includes(s)?2:3};
+function mark(t,s){s=norm(s); const i=s?t.toLowerCase().indexOf(s):-1; return i<0?t:`${t.slice(0,i)}<mark>${t.slice(i,i+s.length)}</mark>${t.slice(i+s.length)}`}
+const k7=a=>{const k=sumDays(a,0,7);return k[0]+k[1]};
+function renderList(){
+  const l=filtered(), s=q.trim();
+  document.getElementById('lg').innerHTML=`<option value="all">Все группы · ${ALL.filter(a=>a.arch===undefined).length}</option>`+[...GROUPS].map(g=>`<option value="${g.id}" ${lg===g.id?'selected':''}>${g.name} · ${g.acc.filter(a=>a.arch===undefined).length}</option>`).join('')+(NOG.acc.length?`<option value="none" ${lg==='none'?'selected':''}>Без группы · ${NOG.acc.length}</option>`:'');
+  document.getElementById('badN').textContent=ALL.filter(isBad).length;
+  document.getElementById('alist').innerHTML=l.map(a=>{const st=a.arch!==undefined?'arc':a.st;
+    return `<div class="ar ${a===cur?'on':''} ${st==='arc'?'arc':''}" data-h="${a.h}"><span class="aid">${mark(a.id,s)}</span><span class="ah"><span class="gdot" style="background:${a.g.color}"></span><span class="hn">${mark(a.h,s)}</span></span><span class="ak">${st==='arc'?dstr(a.arch):k7(a)}</span><span class="sd ${st}" title="${{ok:'работает',token:'истекает токен',err:'ошибка',arc:'архив'}[st]}"></span></div>`}).join('')||'<div class="empty">ничего не нашлось</div>';
+  document.getElementById('navAcc').textContent=ALL.filter(a=>a.arch===undefined).length; document.getElementById('navGr').textContent=GROUPS.length;
+  document.getElementById('lcount').textContent=`${l.length} из ${ALL.length}`;
+  const on=document.querySelector('#alist .ar.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+}
+function dstr(i){const d=new Date(TODAY);d.setDate(d.getDate()-i);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}
+document.getElementById('alist').onclick=e=>{const a=e.target.closest('.ar'); if(a) selAcc(a.dataset.h)};
+document.getElementById('aq').oninput=e=>{q=e.target.value; renderList()};
+document.getElementById('aq').onkeydown=e=>{if(e.key==='Enter'){const f=filtered()[0]; if(f) selAcc(f.h)}};
+document.getElementById('lg').onchange=e=>{lg=e.target.value; renderList()};
+document.querySelectorAll('#lst span').forEach(s=>s.addEventListener('click',()=>{lf=s.dataset.f; renderList()}));
+document.querySelectorAll('.lhead [data-s]').forEach(s=>s.onclick=()=>{lsort=s.dataset.s;
+  document.querySelectorAll('.lhead [data-s]').forEach(x=>{x.classList.toggle('on',x===s); x.textContent=x.textContent.replace(' ↓','')+(x===s?' ↓':'')}); renderList()});
+function step(d){const l=filtered(), i=l.indexOf(cur); if(i<0||!l[i+d]) return; selAcc(l[i+d].h)}
+document.addEventListener('keydown',e=>{
+  if(e.altKey&&e.key==='ArrowLeft'){step(-1);e.preventDefault()}
+  if(e.altKey&&e.key==='ArrowRight'){step(1);e.preventDefault()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
+  if(e.key==='Escape') closePal();
+});
+/* быстрый переход */
+function openPal(){document.getElementById('pal').classList.add('show');const i=document.getElementById('palq');i.value='';palRender();i.focus()}
+function closePal(){document.getElementById('pal').classList.remove('show')}
+function palRender(){const s=document.getElementById('palq').value.trim().toLowerCase();
+  const l=(s?ALL.filter(a=>hit(a,s)).sort((a,b)=>rank(a,s)-rank(b,s)||a.id.localeCompare(b.id,'en',{numeric:true})):ALL).slice(0,8);
+  document.getElementById('palres').innerHTML=l.map((a,i)=>`<div class="pr ${i===0?'on':''}" data-h="${a.h}"><span class="aid">${mark(a.id,s)}</span><span>${mark(a.h,s)}</span><span class="pg"><span class="gdot" style="background:${a.g.color}"></span>${a.g.name}${a.arch!==undefined?' · архив':''}</span></div>`).join('')||'<div class="empty">нет такого ID</div>'}
+document.getElementById('palq').oninput=palRender;
+document.getElementById('palq').onkeydown=e=>{if(e.key==='Enter'){const f=document.querySelector('#palres .pr'); if(f){goAcc(f.dataset.h)}}};
+document.getElementById('palres').onclick=e=>{const f=e.target.closest('.pr'); if(f) goAcc(f.dataset.h)};
+document.getElementById('pal').onclick=e=>{if(e.target.id==='pal') closePal()};
+document.querySelector('.srch kbd').onclick=openPal;
+function goAcc(h){closePal(); const a=ALL.find(x=>x.h===h); if(a.arch!==undefined) lf='arch'; else if(lf==='arch') lf='all';
+  document.querySelectorAll('#lst span').forEach(x=>x.classList.toggle('on',x.dataset.f===lf)); lg='all'; q=''; document.getElementById('aq').value=''; selAcc(h); go('accounts')}
+function selAcc(h){cur=ALL.find(a=>a.h===h); if(cur.arch!==undefined){aper=30; document.querySelectorAll('#aper span').forEach(x=>x.classList.toggle('on',x.dataset.d==='30'))} renderList(); renderAcc();}
+function renderAcc(){
+  const isA=cur.arch!==undefined;
+  const fl=filtered(), pos=fl.indexOf(cur);
+  document.getElementById('ahead').innerHTML=`<span class="idb">${cur.id}</span><span class="ava" style="background:${cur.grad}"></span><div><h2>${cur.h}</h2><div class="mt"><span class="gdot" style="background:${cur.g.color}"></span> ${cur.g.name} · блогер INFLUA</div></div><div class="stepper"><button class="btn" onclick="step(-1)" ${pos<=0?'disabled':''}>‹</button><span>${pos<0?'—':pos+1} / ${fl.length}</span><button class="btn" onclick="step(1)" ${pos<0||pos>=fl.length-1?'disabled':''}>›</button><span class="q" data-tip="Соседи по текущему фильтру списка: группа, статус, поиск. Alt+← и Alt+→ листают с клавиатуры.">?</span></div><div class="sp"></div>`+
+   (isA?`<span class="badge b-n">АРХИВ С ${dstr(cur.arch).toUpperCase()}</span><button class="btn">Вернуть из архива</button>`
+       :`${cur.st==='token'?'<span class="badge b-y">ТОКЕН ИСТЕКАЕТ</span>':cur.st==='err'?'<span class="badge b-r">ОШИБКА</span>':'<span class="badge b-g">РАБОТАЕТ</span>'}<span class="tog"></span><button class="btn">В архив</button><span class="q" data-tip="Архив: бот перестаёт отвечать, аккаунт уходит из обзора и из списка в раздел «Архив». Статистика сохраняется, её можно открыть здесь за любой прошлый период.">?</span>`);
+  document.getElementById('idEdit').value=cur.id;
+  document.getElementById('archNote').textContent=isA?`Аккаунт в архиве. После ${dstr(cur.arch)} данных нет.`:'';
+  const c=sumDays(cur,0,aper), p=sumDays(cur,aper,aper), save=per; per=aper;
+  document.getElementById('akpi').innerHTML=
+    kpi('КЛЮЧЕЙ В КОММЕНТАХ','',c[0],p[0])+kpi('КЛЮЧЕЙ В ДИРЕКТ','',c[1],p[1])+
+    kpi('СООБЩЕНИЙ БЕЗ КЛЮЧА','Написали в директ без ключевого слова. На них отвечает воронка директа.',c[2],p[2])+
+    kpi('ОТВЕТОВ ОТПРАВЛЕНО','',c[3],p[3],`ответили ${fmt(c[4])} ${dl(c[4],p[4])}`)+
+    kpi('НЕ ДОСТАВЛЕНО','Рост красный: это плохо.',c[5],p[5],'',true,true);
+  per=save;
+  const keys=c[0]+c[1], bar=(l,v,base,cls)=>`<div class="fr ${cls||''}"><span class="lbl">${l}</span><div class="bar"><i style="width:${keys?Math.min(100,v/keys*100):0}%"></i></div><span class="num">${fmt(v)}</span><span class="pc">${base}</span></div>`;
+  const dm=keys-Math.round(c[5]*keys/(keys+c[2]||1));
+  document.getElementById('afun').innerHTML=bar('Написали ключ',keys,'100%')+bar('Ответ под комментом',Math.round(c[0]*.97),'из '+fmt(c[0]))+
+    bar('Сообщение в директ',dm,keys?Math.round(dm/keys*100)+'%':'—')+bar('↳ не доставлено',keys-dm,keys?Math.round((keys-dm)/keys*100)+'%':'—','loss')+
+    bar('Нажали кнопку',Math.round(c[4]*keys/(keys+c[2]||1)),'')+bar('Получили ссылку',Math.round(c[4]*keys/(keys+c[2]||1)),'100%');
+  const n=aper===1?1:aper, rows=[];
+  for(let i=0;i<n;i++){const d=cur.days[i], pv=cur.days[i+1], tot=d[0]+d[1]+d[2], pt=pv[0]+pv[1]+pv[2];
+    const dt=new Date(TODAY); dt.setDate(dt.getDate()-i);
+    rows.push(`<tr class="${tot===0?'dead':''}"><td class="day">${dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})}<span>${i===0?'сегодня':WD[dt.getDay()]}</span></td>
+      <td class="r">${d[0]}${dl(d[0],pv[0])}</td><td class="r">${d[1]}${dl(d[1],pv[1])}</td><td class="r">${d[2]}${dl(d[2],pv[2])}</td>
+      <td class="r"><b>${tot}</b>${dl(tot,pt)}</td><td class="r">${d[3]}${dl(d[3],pv[3])}</td><td class="r">${d[4]}${dl(d[4],pv[4])}</td><td class="r">${d[5]}${dl(d[5],pv[5],true)}</td></tr>`);}
+  const s=sumDays(cur,0,n);
+  document.getElementById('adaily').innerHTML=`<tr><th>ДЕНЬ</th><th class="r">КЛЮЧИ В КОММЕНТАХ</th><th class="r">КЛЮЧИ В ДИРЕКТ</th><th class="r">БЕЗ КЛЮЧА</th><th class="r">ВСЕГО ВХОДЯЩИХ</th><th class="r">ОТВЕТОВ</th><th class="r">ОТВЕТИЛИ</th><th class="r">НЕ ДОСТАВЛЕНО</th></tr>`+
+    rows.join('')+`<tr class="tot"><td>ИТОГО</td><td class="r">${s[0]}</td><td class="r">${s[1]}</td><td class="r">${s[2]}</td><td class="r">${s[0]+s[1]+s[2]}</td><td class="r">${s[3]}</td><td class="r">${s[4]}</td><td class="r">${s[5]}</td></tr>`;
+}
+document.querySelectorAll('#aper span[data-d]').forEach(s=>s.addEventListener('click',()=>{aper=+s.dataset.d; renderAcc()}));
+
+/* ---------- группы ---------- */
+const COLORS=['#8b7bff','#3ddc97','#f2b84b','#5aa2ff','#ff5d6c','#e07bff','#7ee8fa','#b8f2a0'];
+const CLUSTERS=['Суставы 60+','Кожа 50+','Вес после 60','Сон 55+'];
+const NOG={id:'none',name:'Без группы',color:'#464654',acc:[],pre:''};
+let selG=GROUPS[0].id, addQ='';
+function moveTo(a,g){a.g.acc.splice(a.g.acc.indexOf(a),1); g.acc.push(a); a.g=g}
+function parseIds(str){ // «J001-J020, SK005 TP003»
+  const out=new Set();
+  str.toUpperCase().split(/[\s,;]+/).filter(Boolean).forEach(t=>{
+    const m=t.match(/^([A-Z]+)(\d+)[-–]([A-Z]*)(\d+)$/);
+    if(m){const a=+m[2],b=+m[4];ALL.forEach(x=>{const mm=x.id.match(/^([A-Z]+)(\d+)$/); if(mm&&mm[1]===m[1]&&+mm[2]>=Math.min(a,b)&&+mm[2]<=Math.max(a,b)) out.add(x)})}
+    else ALL.forEach(x=>{if(x.id===t) out.add(x)});
+  });
+  return [...out];
+}
+function renderGroups(){
+  const list=[...GROUPS,NOG];
+  document.getElementById('gtable').innerHTML=`<tr><th>ГРУППА</th><th>ИСТОЧНИК</th><th class="r">АККАУНТОВ</th><th class="r">ПРОБЛЕМЫ</th><th class="r">КЛЮЧЕЙ 7Д</th></tr>`+
+   list.map(g=>{const l=g.acc.filter(a=>a.arch===undefined), c=sumAcc(l,0,7), p=sumAcc(l,7,7);
+    return `<tr class="cl ${g.id===selG?'gon':''}" data-g="${g.id}"><td><span class="gdot" style="background:${g.color}"></span> <b>${g.name}</b></td>
+     <td>${g.id==='none'?'<span style="color:var(--t4)">—</span>':g.cluster?'<span class="badge b-b">кластер INFLUA</span>':'<span class="badge b-n">вручную</span>'}</td>
+     <td class="r">${l.length}${g.acc.length>l.length?` <span style="color:var(--t4)">+${g.acc.length-l.length} архив</span>`:''}</td>
+     <td class="r">${l.filter(isBad).length||'<span style="color:var(--t4)">0</span>'}</td>
+     <td class="r"><b>${fmt(c[0]+c[1])}</b>${dl(c[0]+c[1],p[0]+p[1])}</td></tr>`}).join('');
+  const g=list.find(x=>x.id===selG); if(!g) return;
+  const pv=parseIds(addQ), fresh=pv.filter(a=>a.g!==g), foreign=fresh.filter(a=>a.g!==NOG);
+  const mem=[...g.acc].sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true}));
+  document.getElementById('gedit').innerHTML= g.id==='none'
+   ? `<h3>БЕЗ ГРУППЫ</h3><div class="cb" style="color:var(--t3)">Сюда попадают аккаунты удалённой группы и только что подключённые. Чтобы распределить их, откройте нужную группу и добавьте ID.</div>`
+   : `<h3>ГРУППА</h3><div class="cb">
+    <div class="row" style="gap:12px;align-items:flex-end">
+      <div class="field" style="flex:1;margin:0"><label>НАЗВАНИЕ</label><input class="inp" value="${g.name}" data-f="name"></div>
+      <div class="field" style="margin:0"><label>ЦВЕТ</label><div class="sw">${COLORS.map(c=>`<span data-c="${c}" class="${c===g.color?'on':''}" style="background:${c}"></span>`).join('')}</div></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>ИСТОЧНИК<span class="q" data-tip="«Из кластера INFLUA»: аккаунты блогеров этого кластера попадают в группу сами, в том числе новые. Руками их тоже можно добавить или убрать.">?</span></label>
+      <div class="row"><div class="seg" id="gsrc"><span class="${g.cluster?'':'on'}" data-v="0">Вручную</span><span class="${g.cluster?'on':''}" data-v="1">Из кластера INFLUA</span></div>
+      ${g.cluster?`<select class="nsel">${CLUSTERS.map(c=>`<option ${c===g.name?'selected':''}>${c}</option>`).join('')}</select>`:''}</div></div>
+    <div class="field"><label>ДОБАВИТЬ АККАУНТЫ<span class="q" data-tip="ID через запятую или пробел, диапазон через дефис: J001-J020, SK005. Аккаунт из другой группы перейдёт сюда.">?</span></label>
+      <div class="row"><input class="inp" id="gadd" style="flex:1" placeholder="J001-J020, SK005" value="${addQ}"><button class="btn pri" id="gaddBtn" ${fresh.length?'':'disabled'}>Добавить ${fresh.length||''}</button></div>
+      ${addQ?`<div class="note">${pv.length?`найдено ${pv.length}${pv.length-fresh.length?` · уже здесь ${pv.length-fresh.length}`:''}${foreign.length?` · <span style="color:var(--yel)">перейдут из других групп: ${foreign.length}</span>`:''}`:'<span style="color:var(--red)">таких ID нет</span>'}</div>`:''}
+    </div>
+    <div class="field" style="margin-bottom:0"><label>АККАУНТЫ ГРУППЫ · ${mem.length}</label>
+      <div class="gmem">${mem.map(a=>`<div class="ar ${a.arch!==undefined?'arc':''}"><span class="aid">${a.id}</span><span class="ah">${a.h}</span><span class="ak">${a.arch!==undefined?'архив':k7(a)}</span><span class="rm" data-rm="${a.h}" title="Убрать из группы">×</span></div>`).join('')||'<div class="empty">пусто</div>'}</div></div>
+    <div class="row" style="margin-top:14px"><div class="sp"></div><button class="btn danger" id="gDel">Удалить группу</button><span class="q" data-tip="Аккаунты не удаляются: они уходят в «Без группы».">?</span></div>
+  </div>`;
+}
+document.getElementById('gtable').onclick=e=>{const r=e.target.closest('tr[data-g]'); if(r){selG=r.dataset.g; addQ=''; renderGroups()}};
+document.getElementById('gedit').addEventListener('input',e=>{
+  if(e.target.id==='gadd'){addQ=e.target.value; const pos=e.target.selectionStart; renderGroups(); const i=document.getElementById('gadd'); i.focus(); i.setSelectionRange(pos,pos)}
+  if(e.target.dataset.f==='name'){GROUPS.find(x=>x.id===selG).name=e.target.value; const pos=e.target.selectionStart; renderGroups(); const i=document.querySelector('#gedit [data-f=name]'); i.focus(); i.setSelectionRange(pos,pos); renderMenu(); renderList()}
+});
+document.getElementById('gedit').addEventListener('click',e=>{
+  const g=GROUPS.find(x=>x.id===selG); if(!g) return;
+  const c=e.target.closest('[data-c]'); if(c){g.color=c.dataset.c; renderGroups(); renderList(); renderMenu(); return}
+  const v=e.target.closest('#gsrc [data-v]'); if(v){g.cluster=v.dataset.v==='1'; renderGroups(); return}
+  if(e.target.id==='gaddBtn'){parseIds(addQ).forEach(a=>{if(a.g!==g) moveTo(a,g)}); addQ=''; renderGroups(); renderList(); renderMenu(); return}
+  const rm=e.target.closest('[data-rm]'); if(rm){moveTo(ALL.find(a=>a.h===rm.dataset.rm),NOG); renderGroups(); renderList(); return}
+  if(e.target.id==='gDel'){[...g.acc].forEach(a=>moveTo(a,NOG)); GROUPS.splice(GROUPS.indexOf(g),1); selG='none'; renderGroups(); renderList(); renderMenu(); renderDash()}
+});
+document.getElementById('gNew').onclick=()=>{const id='g'+Date.now(); GROUPS.push({id,name:'Новая группа',color:COLORS[GROUPS.length%COLORS.length],pre:'',acc:[]}); selG=id; addQ=''; renderGroups(); renderMenu();
+  const i=document.querySelector('#gedit [data-f=name]'); i.focus(); i.select()};
+document.querySelector('.addg2').onclick=e=>{if(e.target.closest('.q'))return; go('groups')};
+/* ---------- навигация ---------- */
+const names={dash:'Обзор',accounts:'Аккаунты',groups:'Группы',log:'Журнал'};
+function go(s){
+  document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
+  document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===s));
+  document.getElementById('crumb').textContent=names[s];
+}
+document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>go(n.dataset.s));
+document.querySelectorAll('#atabs span').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('#atabs span').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p));
+});
+document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('span').forEach(s=>s.addEventListener('click',()=>{g.querySelectorAll('span').forEach(x=>x.classList.remove('on'));s.classList.add('on')})));
+document.querySelectorAll('.klist .fi').forEach(f=>f.onclick=()=>{document.querySelectorAll('.klist .fi').forEach(x=>x.classList.toggle('on',x===f))});
+renderMenu(); renderDash(); renderList(); renderAcc(); renderGroups();
+</script>
+</body>
+</html>
