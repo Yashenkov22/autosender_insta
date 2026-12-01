@@ -29,7 +29,9 @@ from utils.schemas import (CopyKeywordSchema,
                            FunnelSchema,
                            KeywordSchema,
                            KeywordTemplateSchema,
+                           PatchFunnelSchema,
                            PatchKeywordSchema,
+                           clean_link,
                            ReplyVariantTextSchema,
                            clean_triggers)
 
@@ -124,6 +126,16 @@ def checked_triggers(triggers: list[str]) -> list[str]:
                             headers={'X-Error-Field': 'triggers'})
 
 
+def checked_link(link: str | None) -> str | None:
+    """http(s), до 2048 символов, пустая строка → None; иначе 400 с текстом."""
+    try:
+        return clean_link(link)
+    except ValueError as ex:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=str(ex),
+                            headers={'X-Error-Field': 'link'})
+
+
 # ---------------------------------------------------------------- endpoints
 
 @keywords_router.get('/accounts/{account_id}/funnel',
@@ -135,6 +147,26 @@ async def get_account_funnel(account_id: int,
     check_read_access(admin)
     account = await get_account_or_404(account_id, admin, session)
     funnel = await get_or_create_funnel(account, session)
+    return funnel_item(funnel)
+
+
+@keywords_router.patch('/accounts/{account_id}/funnel',
+                       response_model=FunnelSchema)
+async def patch_account_funnel(account_id: int,
+                               data: PatchFunnelSchema,
+                               admin: admin_dependency,
+                               session: session_dependency):
+    """
+    Ссылка воронки — подставляется в {link}, если у ключа нет своей.
+    null или пустая строка — убрать. Ответ — вся воронка, как в GET.
+    """
+    check_write_access(admin)
+    account = await get_account_or_404(account_id, admin, session)
+    funnel = await get_or_create_funnel(account, session)
+
+    if 'link' in data.model_fields_set:
+        funnel.link = checked_link(data.link)
+        await execute_and_catch_db_error(session.commit(), session, with_rollback=True)
     return funnel_item(funnel)
 
 
@@ -183,7 +215,10 @@ async def patch_keyword(keyword_id: int,
                         data: PatchKeywordSchema,
                         admin: admin_dependency,
                         session: session_dependency):
-    """Тумблер ключа, слова, режим совпадения (а также название и продукт). Только переданные поля."""
+    """
+    Тумблер ключа, слова, режим совпадения, своя ссылка (а также название и продукт).
+    Только переданные поля. link: null — своей ссылки нет, берётся ссылка воронки.
+    """
     check_write_access(admin)
     keyword, account = await get_visible_keyword_or_404(keyword_id, admin, session)
 
@@ -195,6 +230,9 @@ async def patch_keyword(keyword_id: int,
 
     if 'triggers' in fields:
         fields['triggers'] = checked_triggers(fields['triggers'])
+    if 'link' in fields:
+        # null — убрать свою ссылку, бот возьмёт ссылку воронки
+        fields['link'] = checked_link(fields['link'])
     if 'name' in fields:
         check_name_free(account.funnel, fields['name'], exclude_id=keyword.id)
 

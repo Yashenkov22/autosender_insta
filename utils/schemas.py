@@ -802,9 +802,40 @@ class CreateKeywordSchema(BaseModel):
         return self
 
 
+LINK_MAX_LEN = 2048                   # как у funnels.link / keywords.link
+
+
+def clean_link(link: Optional[str]) -> Optional[str]:
+    """
+    Ссылка для {link}: только http(s), до 2048 символов. Пустая строка → None
+    (иначе {link} подставит пустоту вместо отката на ссылку воронки).
+    """
+    from urllib.parse import urlsplit
+
+    if link is None:
+        return None
+    link = link.strip()
+    if not link:
+        return None
+    if len(link) > LINK_MAX_LEN:
+        raise ValueError(f'Ссылка длиннее {LINK_MAX_LEN} символов')
+    if any(ch.isspace() for ch in link):
+        raise ValueError('В ссылке не должно быть пробелов')
+    parts = urlsplit(link)
+    if parts.scheme.lower() not in ('http', 'https') or not parts.netloc:
+        raise ValueError('Ссылка должна начинаться с http:// или https://')
+    return link
+
+
+class PatchFunnelSchema(BaseModel):
+    """Ссылка воронки: null или пустая строка — убрать. is_active — через PATCH /accounts/{id}/bot."""
+    link: Optional[str] = None
+
+
 class PatchKeywordSchema(BaseModel):
     """Все поля необязательные: шлём только изменённое."""
     is_active: Optional[bool] = None
+    link: Optional[str] = None        # null — своей ссылки нет, берётся ссылка воронки
     triggers: Optional[list[str]] = None
     match_mode: Optional[Literal['exact', 'contains', 'fuzzy']] = None
     name: Optional[str] = Field(default=None, min_length=1, max_length=255)

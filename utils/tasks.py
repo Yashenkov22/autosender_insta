@@ -946,7 +946,7 @@ async def process_threads(
                     account.id,
                     current_thread.id,
                     _job_id=f'parse_thread:acoount:{account.id}:thread:{current_thread.id}',
-                    _queue_name='arq:threads',
+                    _queue_name='arq:threads_comment',
                 )
                 await asyncio.sleep(0.5)
                 # return {"status": "queued", "job_id": job.job_id}
@@ -959,7 +959,7 @@ async def process_threads(
                 account.id,
                 current_thread.id,
                 _job_id=f'parse_thread:acoount:{account.id}:thread:{current_thread.id}',
-                _queue_name='arq:threads',
+                _queue_name='arq:threads_comment',
             )
             await asyncio.sleep(0.5)
             # return {"status": "polling", "job_id": job.job_id}
@@ -2085,6 +2085,18 @@ async def playwright_send_message(message: Message,
 SHARE_SUFFIX_RE = re.compile(r'\s*\[[^\[\]]*\]\s*$')
 DM_MATCH_TYPES = (MessageTypeEnum.TEXT, MessageTypeEnum.SHARED)
 DM_ANSWER_DELAY_MIN, DM_ANSWER_DELAY_MAX = 15, 60   # пауза перед ответом в директ, сек
+DM_ANSWER_MAX_AGE = timedelta(hours=24)            # на реплики старше — не отвечаем
+# не реплика: реакция на сообщение, системное («You missed a video chat» и т. п.)
+NOT_REPLY_TYPES = (MessageTypeEnum.REACTION.value, MessageTypeEnum.SYSTEM.value)
+
+
+def _type_value(message_type) -> str | None:
+    return getattr(message_type, 'value', message_type)
+
+
+def is_user_reply(message: Message) -> bool:
+    """Сообщение человека, на которое бот может ответить: не реакция и не системное."""
+    return message.sender == 'user' and _type_value(message.type) not in NOT_REPLY_TYPES
 
 
 def dm_text_for_matching(message: Message) -> str | None:
@@ -2239,13 +2251,17 @@ async def try_add_messages(message_data: dict,
             # воронка директа: одна задача ответа на тред (ключ важнее, иначе последнее сообщение).
             # Пока задача ждёт (пауза как у человека), новая с тем же _job_id не ставится,
             # а дописанные человеком сообщения задача подхватит сама
-            user_messages = [m for m in insert_messages if m.sender == 'user']
-            if user_messages and thread.funnel_state not in [s.value for s in SILENT_STATES]:
+            user_messages = [m for m in insert_messages if is_user_reply(m)]
+            # старые реплики (первый парсинг переписок) — задача всё равно промолчит,
+            # не ставим её, чтобы зря не запускать профиль Vision
+            is_fresh = bool(user_messages) and user_messages[-1].created_at is not None \
+                and datetime.now(tz=timezone.utc) - user_messages[-1].created_at <= DM_ANSWER_MAX_AGE
+            if is_fresh and thread.funnel_state not in [s.value for s in SILENT_STATES]:
                 target = next((m for m in user_messages if m.keyword_id), user_messages[-1])
                 await redis_pool.enqueue_job('try_answer_by_message',
                                              target.id,
                                              _job_id=f'answer_thread:{thread.id}',
-                                             _queue_name='arq:utils',
+                                             _queue_name='arq:utils_comment',
                                              _defer_by=random.randint(DM_ANSWER_DELAY_MIN, DM_ANSWER_DELAY_MAX))
 
             payload = {
@@ -2297,11 +2313,11 @@ async def try_add_messages(message_data: dict,
                 }
                 message_list.append(message_dict)
             
-            job = await redis_pool.enqueue_job(
-                'try_translate_message_text',
-                message_ids_for_translate,
-                _queue_name='arq:translate',
-            )
+            # job = await redis_pool.enqueue_job(
+            #     'try_translate_message_text',
+            #     message_ids_for_translate,
+            #     _queue_name='arq:translate',
+            # )
 
             thread_payload['messages'] = message_list
 
@@ -2895,9 +2911,6 @@ async def parse_comment_notifications_playwright(account: Account,
                 else:
                     print("Comments filter not found — using 'All' tab")
 
-            # await notifications_page.wait_for_timeout(1000)
-            # await notifications_page.keyboard.press('Escape')   # закрыть панель
-
             # === 4. Разбор и сохранение ===
             comments = []
             for payload in activity_responses:
@@ -2909,10 +2922,13 @@ async def parse_comment_notifications_playwright(account: Account,
 
             print('2.new',new)
 
-            for comment in new:
-                print(' -> на выполенение', comment)
-                # run bg tasks
-
+            for comment_id in new:
+                print(' -> на выполенение', comment_id)
+                job = await redis.enqueue_job(
+                    'try_answer_by_comment',
+                    comment_id,
+                    _queue_name='arq:utils_comment',
+                                )
         finally:
             try:
                 notifications_page.remove_listener("response", on_response)
@@ -3197,7 +3213,8 @@ async def has_comment_dm_message(comment_id: int,
 async def save_comment_dm_message(comment: CommentNotification,
                                   thread_key: str,
                                   text: str,
-                                  _session: AsyncSession) -> Message:
+                                  _session: AsyncSession,
+                                  link: str | None = None) -> Message:
     """
     Записывает отправленное ботом сообщение в директ как Message,
     привязанное к комменту (comment_notification_id) и ключу (keyword_id),
@@ -3252,6 +3269,13 @@ async def save_comment_dm_message(comment: CommentNotification,
                        username=comment.username,
                        text=text,
                        created_at=now))
+    if link and link in text:
+        _session.add(Event(type=EventTypeEnum.LINK_SENT.value,
+                           account_id=comment.account_id,
+                           keyword_id=comment.keyword_id,
+                           username=comment.username,
+                           text=link,
+                           created_at=now))
 
     # ссылка выдана — приветствие воронки директа этому человеку уже не нужно.
     # Тред, где вмешался человек, остаётся за человеком
@@ -3271,30 +3295,53 @@ async def save_comment_dm_message(comment: CommentNotification,
     return message
 
 
-async def pick_comment_reply(comment: CommentNotification,
-                             kind: str,
-                             fallback: str,
-                             _session: AsyncSession) -> tuple[str, int | None, str | None]:
+async def comment_answer_block_reason(comment: CommentNotification,
+                                      _session: AsyncSession) -> str | None:
     """
-    Текст ответа из вариантов воронки (kind: 'comment' / 'dm') с подстановкой {username} и {link}.
-    Возвращает (текст, funnel_id, variant_id). Вариантов нет — (fallback, None, None).
+    Почему боту нельзя отвечать на комментарий (None — можно):
+    воронка выключена / аккаунт в архиве, уже ответили и под постом, и в директ.
     """
-    funnel = await execute_and_catch_db_error(
-        _session.scalar(select(Funnel).where(Funnel.account_id == comment.account_id)),
-        _session,
-    )
-    if funnel is None:
-        return fallback, None, None
-    link = funnel.link
-    if comment.keyword_id is not None:
-        keyword = await execute_and_catch_db_error(_session.get(Keyword, comment.keyword_id), _session)
-        if keyword is not None and keyword.link:
-            link = keyword.link
+    if not await is_funnel_running(_session, comment.account_id):
+        return 'воронка выключена или аккаунт в архиве'
+    if comment.comment_answer and await has_comment_dm_message(comment.id, _session):
+        return 'уже ответили под постом и в директ'
+    return None
 
-    variant = pick_variant(get_replies(funnel, kind), has_link=bool(link))
-    if variant is None:
-        return fallback, None, None
-    return render_reply(variant['text'], comment.username, link), funnel.id, variant['id']
+
+async def find_comment_author_thread(comment: CommentNotification,
+                                     _session: AsyncSession,
+                                     thread_key: str | None = None) -> Thread | None:
+    """Тред аккаунта с автором комментария: по thread_key, если он известен, иначе по нику."""
+    if thread_key:
+        return await check_thread_in_db(thread_key, comment.account_id, _session)
+    return await _session.scalar(
+        select(Thread)
+        .join(InstaUser, InstaUser.id == Thread.insta_user_id)
+        .where(Thread.account_id == comment.account_id,
+               InstaUser.username == comment.username)
+        .limit(1)
+    )
+
+
+async def comment_dm_block_reason(comment: CommentNotification,
+                                  thread: Thread | None,
+                                  _session: AsyncSession) -> str | None:
+    """
+    Почему не писать в директ по комментарию (None — можно):
+    - в треде вмешался оператор (funnel_state = human);
+    - бот уже отправлял этому человеку ответ по этому же ключу (из директа или
+      по другому комментарию) — ту же ссылку второй раз не шлём. По другому ключу — шлём.
+    """
+    if thread is None:
+        return None
+    if thread.funnel_state == ThreadFunnelStateEnum.HUMAN.value:
+        return 'в переписке оператор (human)'
+    if comment.keyword_id is not None and await _session.scalar(
+            select(exists().where(Message.thread_id == thread.id,
+                                  Message.sender == 'assistant',
+                                  Message.keyword_id == comment.keyword_id))):
+        return 'ответ по этому ключу уже отправлен'
+    return None
 
 
 async def answer_to_comment_under_post_and_to_dm(comment: CommentNotification,
@@ -3315,65 +3362,97 @@ async def answer_to_comment_under_post_and_to_dm(comment: CommentNotification,
 
         context = browser.contexts[0] if browser.contexts else await browser.new_context()
 
+        post_page = None
         try:
+            # оператор уже ведёт переписку с этим человеком — не вмешиваемся ни под постом, ни в директ
+            pre_thread = await find_comment_author_thread(comment, _session)
+            dm_block = await comment_dm_block_reason(comment, pre_thread, _session)
+            if pre_thread is not None and pre_thread.funnel_state == ThreadFunnelStateEnum.HUMAN.value:
+                print(f' - коммент {comment.id}: {dm_block}, не отвечаем')
+                return
+
             post_page = await context.new_page()
 
             if not comment.comment_answer:
-                shortcode = comment.shortcode or media_pk_to_shortcode(comment.media_pk)
-
-                await post_page.goto(f'https://www.instagram.com/p/{shortcode}/c/{comment.comment_id}/',
-                                    wait_until='domcontentloaded')
-
-                answer_text, reply_funnel_id, reply_variant_id = await pick_comment_reply(
-                    comment, 'comment', 'test_reply', _session)
-                if await click_reply_under_comment(post_page, comment.comment_id, comment.username):
-                    text = answer_text                       # @username уже стоит в поле
+                reply = await pick_funnel_reply(comment.account_id, 'comment',
+                                                comment.username, comment.keyword_id, _session)
+                if reply is None:
+                    print(f' - коммент {comment.id}: нет вариантов ответа под комментарием, пропускаем')
                 else:
-                    text = f'@{comment.username} {answer_text}'   # фолбэк: обычный коммент с упоминанием
-                # text = f'@{comment.username} {answer_text}'
+                    answer_text, reply_funnel_id, reply_variant_id, reply_link = reply
+                    shortcode = comment.shortcode or media_pk_to_shortcode(comment.media_pk)
 
-                if await type_and_post_comment(post_page, text):
-                    print(" + ответ на комментарий опубликован")
-                    comment.comment_answer = answer_text
-                    _session.add(Event(type=EventTypeEnum.COMMENT_REPLY_SENT.value,
-                                       account_id=comment.account_id,
-                                       keyword_id=comment.keyword_id,
-                                       username=comment.username,
-                                       text=answer_text))
-                    if reply_variant_id:
+                    await post_page.goto(f'https://www.instagram.com/p/{shortcode}/c/{comment.comment_id}/',
+                                         wait_until='domcontentloaded')
+
+                    if await click_reply_under_comment(post_page, comment.comment_id, comment.username):
+                        text = answer_text                       # @username уже стоит в поле
+                    else:
+                        text = f'@{comment.username} {answer_text}'   # фолбэк: обычный коммент с упоминанием
+
+                    if await type_and_post_comment(post_page, text):
+                        print(" + ответ на комментарий опубликован")
+                        comment.comment_answer = answer_text
+                        event_base = dict(account_id=comment.account_id,
+                                          keyword_id=comment.keyword_id,
+                                          username=comment.username)
+                        _session.add(Event(type=EventTypeEnum.COMMENT_REPLY_SENT.value,
+                                           text=answer_text, **event_base))
+                        if reply_link and reply_link in answer_text:
+                            _session.add(Event(type=EventTypeEnum.LINK_SENT.value,
+                                               text=reply_link, **event_base))
                         await mark_variant_sent(reply_funnel_id, 'comment', reply_variant_id, _session)
 
-                    await execute_and_catch_db_error(_session.commit(),
-                                                    _session,
-                                                    with_rollback=True)
-            if not await has_comment_dm_message(comment.id, _session):
-                await post_page.goto('https://www.instagram.com/direct/inbox/',
-                                wait_until='domcontentloaded')
-                await dismiss_notifications_popup(post_page)
+                        await execute_and_catch_db_error(_session.commit(),
+                                                         _session,
+                                                         with_rollback=True)
 
-                if not await click_new_message(post_page):
-                    print(" - кнопка New message не найдена")
-                    return
+            if await has_comment_dm_message(comment.id, _session):
+                return
+            if dm_block:
+                print(f' - коммент {comment.id}: {dm_block}, в директ не пишем')
+                return
 
-                thread_id = await open_dialog_with_user(post_page, comment.username)
-                if not thread_id:
-                    return
-                print(f" + тред открыт: {thread_id}")
+            dm_reply = await pick_funnel_reply(comment.account_id, 'dm',
+                                               comment.username, comment.keyword_id, _session)
+            if dm_reply is None:
+                print(f' - коммент {comment.id}: нет вариантов сообщения в директ, пропускаем')
+                return
+            dm_text, dm_funnel_id, dm_variant_id, dm_link = dm_reply
 
-                dm_text, dm_funnel_id, dm_variant_id = await pick_comment_reply(
-                    comment, 'dm', 'test_dm', _session)
-                if await send_dm_text(post_page, dm_text):
-                    print(" + сообщение в директ отправлено")
-                    if dm_variant_id:
-                        # commit — внутри save_comment_dm_message
-                        await mark_variant_sent(dm_funnel_id, 'dm', dm_variant_id, _session)
-                    await save_comment_dm_message(comment=comment,
-                                                  thread_key=thread_id,
-                                                  text=dm_text,
-                                                  _session=_session)
+            await post_page.goto('https://www.instagram.com/direct/inbox/',
+                                 wait_until='domcontentloaded')
+            await dismiss_notifications_popup(post_page)
+
+            if not await click_new_message(post_page):
+                print(" - кнопка New message не найдена")
+                return
+
+            thread_id = await open_dialog_with_user(post_page, comment.username)
+            if not thread_id:
+                return
+            print(f" + тред открыт: {thread_id}")
+
+            # по нику тред могли не найти — проверяем ещё раз по точному id треда
+            thread = await find_comment_author_thread(comment, _session, thread_key=thread_id)
+            dm_block = await comment_dm_block_reason(comment, thread, _session)
+            if dm_block:
+                print(f' - коммент {comment.id}: {dm_block}, в директ не пишем')
+                return
+
+            if await send_dm_text(post_page, dm_text):
+                print(" + сообщение в директ отправлено")
+                # commit — внутри save_comment_dm_message
+                await mark_variant_sent(dm_funnel_id, 'dm', dm_variant_id, _session)
+                await save_comment_dm_message(comment=comment,
+                                              thread_key=thread_id,
+                                              text=dm_text,
+                                              _session=_session,
+                                              link=dm_link)
         finally:
-            await asyncio.sleep(2)
-            await post_page.close()
+            if post_page is not None:
+                await asyncio.sleep(2)
+                await post_page.close()
 
 
 # ===================== воронка директа: ответ на реплику человека =====================
@@ -3401,19 +3480,33 @@ async def get_pending_user_messages(thread_id: int, session: AsyncSession) -> li
     """
     Реплика человека, на которую ещё не ответили: его сообщения после последнего
     сообщения со стороны аккаунта (бот или оператор), по времени.
+    Реакции и системные сообщения не считаются ни репликой, ни ответом.
     """
     last_answer_at = await session.scalar(
         select(func.max(Message.created_at))
-        .where(Message.thread_id == thread_id, Message.sender != 'user')
+        .where(Message.thread_id == thread_id,
+               Message.sender != 'user',
+               Message.type.not_in(NOT_REPLY_TYPES))
     )
     query = (
         select(Message)
-        .where(Message.thread_id == thread_id, Message.sender == 'user')
+        .where(Message.thread_id == thread_id,
+               Message.sender == 'user',
+               Message.type.not_in(NOT_REPLY_TYPES))
         .order_by(Message.created_at, Message.id)
     )
     if last_answer_at is not None:
         query = query.where(Message.created_at > last_answer_at)
     return list((await session.scalars(query)).all())
+
+
+async def has_account_messages(thread_id: int, session: AsyncSession) -> bool:
+    """В треде уже есть сообщения со стороны аккаунта (бот или оператор), кроме реакций и системных."""
+    return bool(await session.scalar(
+        select(exists().where(Message.thread_id == thread_id,
+                              Message.sender != 'user',
+                              Message.type.not_in(NOT_REPLY_TYPES)))
+    ))
 
 
 async def pick_funnel_reply(account_id: int,
@@ -3466,6 +3559,12 @@ async def plan_thread_answer(message: Message,
     # ключ важнее: первое сообщение реплики с ключом, иначе последнее
     target = next((m for m in pending if m.keyword_id), pending[-1])
 
+    # старая реплика (например, первый парсинг переписок аккаунта) — не отвечаем
+    last_at = pending[-1].created_at
+    if last_at is None or datetime.now(tz=timezone.utc) - last_at > DM_ANSWER_MAX_AGE:
+        print(f' - тред {thread.id}: реплика от {last_at} старше {DM_ANSWER_MAX_AGE}, молчим')
+        return None
+
     username = None
     if thread.insta_user_id is not None:
         username = await session.scalar(select(InstaUser.username)
@@ -3476,6 +3575,12 @@ async def plan_thread_answer(message: Message,
         action, kind, new_state = DmActionEnum.KEYWORD_REPLY, 'dm', ThreadFunnelStateEnum.GUIDE_SENT
         only_from = [s for s in ThreadFunnelStateEnum if s not in SILENT_STATES]
     elif state == ThreadFunnelStateEnum.NEW:
+        # приветствие — только при первом контакте: если аккаунт уже писал в этот тред,
+        # это существующая переписка, и бот с приветствием в неё не вмешивается.
+        # Состояние не меняем (не skipped): на ключ в такой переписке бот ответит
+        if await has_account_messages(thread.id, session):
+            print(f' - тред {thread.id}: уже есть переписка с аккаунтом, приветствие не шлём')
+            return None
         action, kind, new_state = DmActionEnum.GREETING, 'greeting', ThreadFunnelStateEnum.GREETING_SENT
         only_from = [ThreadFunnelStateEnum.NEW]
     else:

@@ -45,7 +45,7 @@ class WorkerSettings:
         ]
     on_startup = startup
     on_shutdown = shutdown
-    queue_name = "arq:messages"
+    queue_name = "arq:messages_comment"
     redis_settings = redis_settings
     max_jobs = 10
     keep_result = 0

@@ -7,11 +7,12 @@ from background.base import (redis_settings,
 
 from db.base import session
 
-from .tasks import (start_polling_for_accounts,
+from .tasks import (start_polling_for_account_thread,
+                    start_polling_for_account_comments,
                     start_polling_request_messages_for_accounts,
                     parse_account,
                     parse_thread,
-                    start_task_for_check_unaswer_coffee_threads)
+                    try_check_comments)
 
 from config import REDIS_HOST, REDIS_PASSWORD, JOB_STORE_URL
 
@@ -40,15 +41,17 @@ async def shutdown(ctx):
 
 class WorkerSettings:
     functions = [
-        start_polling_for_accounts,
+        start_polling_for_account_thread,
+        start_polling_for_account_comments,
         start_polling_request_messages_for_accounts,
         parse_account,
-        start_task_for_check_unaswer_coffee_threads,
+        try_check_comments,
+        # start_task_for_check_unaswer_coffee_threads,
         # parse_thread,
     ]
     on_startup = startup
     on_shutdown = shutdown
-    queue_name = "arq:polling"
+    queue_name = "arq:polling_comment"
     redis_settings = redis_settings
     max_jobs = 10
     keep_result = 0

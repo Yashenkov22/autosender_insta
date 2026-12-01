@@ -30,7 +30,7 @@ from utils.dependencies import user_dependency, session_dependency, admin_depend
 from utils.celery import run_task
 from utils.scheduler import scheduler
 
-from background.tasks import start_polling_for_accounts
+# from background.tasks import start_polling_for_accounts
 
 from background.base import get_redis_pool, background_task_wrapper
 
@@ -58,37 +58,59 @@ auth_router = APIRouter(prefix='/auth',
                         tags=['Auth'])
 
 
-@auth_router.get('/test_arq')
-async def test_arq(admin: admin_dependency,
-                   session: session_dependency):
+# @auth_router.get('/create_parse_account_thread_task')
+# async def create_parse_account_thread_task(admin: admin_dependency,
+#                    session: session_dependency):
+
+#     func_name = 'start_polling_for_accounts'
+
+#     job = scheduler.add_job(background_task_wrapper,
+#                             trigger='interval',
+#                             minutes=1,
+#                             id='start_polling_for_accounts',
+#                             jobstore='sqlalchemy',
+#                             coalesce=True,
+#                             args=(func_name, ),
+#                             kwargs={'_queue_name': 'arq:polling_comment'})
     
-    # _redis_pool = get_redis_pool()
+#     print(job)
 
-    # await _redis_pool.enqueue_job('start_polling_for_accounts',
-    #                               _queue_name='arq:polling',
-    #                               _job_id='polling_accounts_task')
+#     print('success!!!')
 
-    func_name = 'start_polling_for_accounts'
 
-    job = scheduler.add_job(background_task_wrapper,
+@auth_router.get('/create_parse_background_task')
+async def create_parse_account_comment_task(admin: admin_dependency,
+                                            session: session_dependency):
+
+    thread_func_name = 'start_polling_for_account_thread'
+
+    comment_func_name = 'start_polling_for_account_comments'
+
+    thread_job = scheduler.add_job(background_task_wrapper,
                             trigger='interval',
                             minutes=1,
-                            id='start_polling_for_accounts',
+                            id=thread_func_name,
                             jobstore='sqlalchemy',
                             coalesce=True,
-                            args=(func_name, ),
-                            kwargs={'_queue_name': 'arq:polling'})
-    
-    print(job)
-    # print(job.__dict__)
+                            args=(thread_func_name, ),
+                            kwargs={'_queue_name': 'arq:polling_comment'})
+
+
+    comment_job = scheduler.add_job(background_task_wrapper,
+                            trigger='interval',
+                            minutes=1,
+                            id=comment_func_name,
+                            jobstore='sqlalchemy',
+                            coalesce=True,
+                            args=(comment_func_name, ),
+                            kwargs={'_queue_name': 'arq:polling_comment'})
 
     
-    # scheduler.add_job(start_polling_for_accounts,
-    #                   id='polling_accounts_task',
-    #                       trigger="interval",
-    #                       seconds=120)
+    print(thread_job)
+
+    print(comment_job)
+
     print('success!!!')
-
 
 
 @auth_router.get('/create_unaswer_thread_task')

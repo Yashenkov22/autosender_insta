@@ -34,7 +34,7 @@ from utils.base import (try_block_thread,
                         utc_timezones)
 from utils.scenarios import do_current_step_coffee_scenario, route_jev_coffee_scenario, coffee_scenario
 from utils.schemas import CoffeeLogStepSchema, CoffeeStateSchema, GeneratedAnswerSchema
-from utils.tasks import (answer_to_comment_under_post_and_to_dm, answer_to_thread_message, get_coffee_state, get_raw_messages_log_and_new_last_message_id, need_run_coffee_scenario, parse_comment_notifications_playwright, parse_thread_playwright,
+from utils.tasks import (answer_to_comment_under_post_and_to_dm, answer_to_thread_message, comment_answer_block_reason, get_coffee_state, get_raw_messages_log_and_new_last_message_id, need_run_coffee_scenario, parse_comment_notifications_playwright, parse_thread_playwright,
                          playwright_send_message,
                          test_playwright,
                          try_update_thread_memory)
@@ -69,8 +69,8 @@ def dm_polling_accounts_query():
     )
 
 
-async def start_polling_for_accounts(cxt):
-        print('TASK FROM ARQ ✅')
+async def start_polling_for_account_thread(cxt):
+        print(' -> PARSE ACCOUNTS THREADS TASK RUNNING...')
         query = dm_polling_accounts_query()
 
         sessionmaker= cxt['sessionmaker']
@@ -89,10 +89,11 @@ async def start_polling_for_accounts(cxt):
 
             if folder_id and profile_id:
 
-                _key = f'lock:polling_account:{account.id}'
+                _key = f'lock:polling_account_threads:{account.id}'
                 task_lock = acquire_task_lock(_key)
 
                 if not task_lock:
+                    print(f'skip {account.id}')
                     continue
                 
                 is_request = False
@@ -105,10 +106,50 @@ async def start_polling_for_accounts(cxt):
                     task_lock,
                     is_request,
                     _job_id=_key,
-                    _queue_name='arq:polling',
+                    _queue_name='arq:polling_comment',
                 )
 
-                print('ACCOUNT PARSE JOB RUNNING...', job)
+                print('ACCOUNT PARSE THREAD JOB RUNNING...', job)
+
+
+async def start_polling_for_account_comments(cxt):
+        print(' -> PARSE ACCOUNTS COMMENTS TASK RUNNING...')
+        query = dm_polling_accounts_query()
+
+        sessionmaker= cxt['sessionmaker']
+        
+        async with sessionmaker() as _session:
+            _session: AsyncSession
+            result = await execute_and_catch_db_error(_session.execute(query),
+                                                      _session)
+            accounts: list[Account] = result.scalars().all()
+
+        _redis_pool= get_redis_pool()
+
+        for account in accounts:
+            folder_id = account.folder_id
+            profile_id = account.profile_id
+
+            if folder_id and profile_id:
+
+                _key = f'lock:polling_account_comments:{account.id}'
+                task_lock = acquire_task_lock(_key)
+
+                if not task_lock:
+                    print(f'comment skip {account.id}')
+                    continue
+                
+                is_request = False
+
+                job = await _redis_pool.enqueue_job(
+                    'try_check_comments',
+                    account.id,
+                    task_lock,
+                    _job_id=_key,
+                    _queue_name='arq:polling_comment',
+                )
+
+                print('ACCOUNT PARSE COMMENTS JOB RUNNING...', job)
 
 
 async def start_polling_request_messages_for_accounts(cxt):
@@ -262,7 +303,7 @@ async def parse_account(cxt,
     except Exception as ex:
         print(ex)
     finally:
-        _key = f'lock:polling_account:{account_id}' if not is_request\
+        _key = f'lock:polling_account_threads:{account.id}' if not is_request\
          else f'lock:polling_request_account:{account.id}'
         release_task_lock(_key,
                           task_lock)
@@ -1310,7 +1351,8 @@ async def background_coffee_scenario(cxt,
 
 
 async def try_check_comments(cxt,
-                             account_id: int):
+                             account_id: int,
+                             task_lock: str):
     try:
         print(f'TASK PARSE COMMENTS FOR ACCOUNT WITH ID {account_id} ✅')
         
@@ -1348,6 +1390,10 @@ async def try_check_comments(cxt,
                                                          use_comments_filter=True)
     except Exception as ex:
         print(ex)
+    finally:
+        _key = f'lock:polling_account_comments:{account.id}'
+        release_task_lock(_key,
+                          task_lock)
 
 
 async def try_answer_by_comment(cxt,
@@ -1364,6 +1410,13 @@ async def try_answer_by_comment(cxt,
         
         if not comment:
             print(f'not comment with {comment_id}')
+            return
+
+        # проверки до запуска профиля Vision: тумблер бота, архив, возраст, уже отвечено
+        async with sessionmaker() as _session:
+            block_reason = await comment_answer_block_reason(comment, _session)
+        if block_reason:
+            print(f' - коммент {comment_id}: {block_reason}, не отвечаем')
             return
 
         account = comment.account

@@ -59,7 +59,7 @@ class WorkerSettings:
         ]
     on_startup = startup
     on_shutdown = shutdown
-    queue_name = "arq:utils"
+    queue_name = "arq:utils_comment"
     redis_settings = redis_settings
     max_jobs = 5
     keep_result = 0
