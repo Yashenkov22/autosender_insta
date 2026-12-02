@@ -1624,7 +1624,8 @@ async def parse_thread_playwright(account: Account,
                 print(' -> ERROR WITH TRY CLOSE PAGE IN FINNALY BLOCK', ex)
 
             await process_thread(thread, account.id, detail_thread_page,
-                                thread_responses, thread_received, _session, redis)
+                                thread_responses, thread_received, _session, redis,
+                                with_scroll=True)
             
         finally:
             try:
