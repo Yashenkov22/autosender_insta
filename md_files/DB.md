@@ -69,6 +69,10 @@ account_groups 1 ──── * accounts 1 ──── 1 funnels 1 ────
 | `profile_id` | varchar | да | | Профиль Vision. Пара `folder_id` + `profile_id` уникальна (`uq_accounts_folder_profile`) |
 | `parse_whole_thread_list` | boolean | нет | `false` | Служебный флаг парсера чатов |
 | `last_comment_notification_at` | timestamptz | да | | Время самого свежего обработанного комментария |
+| `threads_poll_interval` | interval | нет | `10 minutes` | Как часто ставить парсинг чатов (`start_polling_for_account_thread`) |
+| `comments_poll_interval` | interval | нет | `15 minutes` | Как часто ставить парсинг комментариев (`start_polling_for_account_comments`) |
+| `threads_polled_at` | timestamptz | да | | Когда последний раз ставилась задача `parse_account`. `NULL` — ещё не ставилась, аккаунт опрашивается на ближайшем тике |
+| `comments_polled_at` | timestamptz | да | | Когда последний раз ставилась задача `try_check_comments` |
 | `information` | text | да | | Свободное описание аккаунта |
 | `created_at` | timestamptz | да | | |
 | `updated_at` | timestamptz | да | | Время последнего опроса аккаунта парсером |
@@ -311,8 +315,8 @@ account_groups 1 ──── * accounts 1 ──── 1 funnels 1 ────
 | `GET /api/overview` | Экран «Обзор»: KPI, таблица групп или аккаунтов, сравнение с прошлым периодом. Параметры: `group_id` (`all` / id / `none`), `period` (`today` / `7d` / `30d` / `custom`), `date_from`, `date_to`, `tz`, `include_archived` |
 | `GET /api/overview/groups` | Меню выбора группы с числом аккаунтов. Параметр `include_archived` |
 | `GET /api/accounts` | Вкладка «Аккаунты»: все аккаунты (архивные тоже), по `username`, с `bot_active` и `keys_7d`. Параметр `tz` |
-| `GET /api/accounts/{id}` | Подвкладка «Подключение»: строка списка `GET /api/accounts` плюс `is_active` (ходят ли воркеры), `created_at`, `folder_id`, `profile_id`. Параметр `tz`. `404` — аккаунта нет |
-| `PATCH /api/accounts/{id}` | Правка карточки, только изменённые поля: `view_name` (`null` или пустая строка — сбросить), `group_id` (`null` — без группы), `folder_id` + `profile_id` (только парой). Ответ — карточка, как в `GET`. Ошибки: `404` группы нет, `409` профиль занят другим аккаунтом, `400` профиля нет в папке или пара неполная, `502` Vision недоступен. Заголовок `X-Error-Field` |
+| `GET /api/accounts/{id}` | Подвкладка «Подключение»: строка списка `GET /api/accounts` плюс `is_active` (ходят ли воркеры), `created_at`, `folder_id`, `profile_id`, `threads_poll` и `comments_poll` (`{every, unit}`, `unit`: `minutes` / `hours` / `days`; интервал отдаётся в самой крупной единице, на которую делится нацело: 120 минут → `{every: 2, unit: "hours"}`), `threads_polled_at`, `comments_polled_at`. Параметр `tz`. `404` — аккаунта нет |
+| `PATCH /api/accounts/{id}` | Правка карточки, только изменённые поля: `view_name` (`null` или пустая строка — сбросить), `group_id` (`null` — без группы), `folder_id` + `profile_id` (только парой), `threads_poll` / `comments_poll` (`{every, unit}`, `every` ≥ 1, `unit`: `minutes` / `hours` / `days`). Ответ — карточка, как в `GET`. Ошибки: `404` группы нет, `409` профиль занят другим аккаунтом, `400` профиля нет в папке или пара неполная, неверная периодичность (`X-Error-Field: threads_poll` / `comments_poll`), `502` Vision недоступен. Заголовок `X-Error-Field` |
 | `GET /api/accounts/{id}/stats` | Подвкладка «Статистика»: `totals`, `keys`, `daily`. Параметры как у `/api/overview`, кроме `group_id` и `include_archived` |
 | `PATCH /api/accounts/{id}/archive` | «В архив» / «Вернуть»: `{archived: bool}`. Ответ — строка списка |
 | `PATCH /api/accounts/{id}/bot` | Тумблер «бот отвечает»: `{active: bool}` → `funnels.is_active`. Ответ — строка списка |

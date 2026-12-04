@@ -1,5 +1,7 @@
 import enum
 
+from datetime import timedelta
+
 from sqlalchemy import (Column,
                         Integer,
                         String,
@@ -18,6 +20,7 @@ from sqlalchemy import (Column,
                         Enum,
                         UniqueConstraint,
                         Time,
+                        Interval,
                         text as sa_text)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.automap import automap_base
@@ -135,6 +138,22 @@ class Account(Base):
     last_comment_notification_at = Column(TIMESTAMP(timezone=True),  # время самого свежего обработанного коммента
                                           nullable=True,
                                           default=None)
+    # периодичность фоновых опросов (start_polling_for_account_thread / ..._comments)
+    # и когда задача ставилась последний раз
+    threads_poll_interval = Column(Interval,
+                                   nullable=False,
+                                   default=timedelta(minutes=10),
+                                   server_default=sa_text("interval '10 minutes'"))
+    comments_poll_interval = Column(Interval,
+                                    nullable=False,
+                                    default=timedelta(minutes=15),
+                                    server_default=sa_text("interval '15 minutes'"))
+    threads_polled_at = Column(TIMESTAMP(timezone=True),
+                               nullable=True,
+                               default=None)
+    comments_polled_at = Column(TIMESTAMP(timezone=True),
+                                nullable=True,
+                                default=None)
     # ai settings
     # ai_model_id = Column(Integer,
     #                      ForeignKey('ai_models.id'),

@@ -29,7 +29,9 @@ from utils.schemas import (AccountCardSchema,
                            OverviewStatsSchema,
                            PatchAccountArchiveSchema,
                            PatchAccountBotSchema,
-                           PatchAccountCardSchema)
+                           PatchAccountCardSchema,
+                           PollIntervalSchema,
+                           POLL_UNITS)
 
 from api.routes.overview import (METRIC_EVENT_TYPES,
                                  check_read_access,
@@ -194,7 +196,24 @@ async def account_card(account: Account, tz: str, session: AsyncSession) -> Acco
                              is_active=bool(account.is_active),
                              created_at=account.created_at,
                              folder_id=account.folder_id,
-                             profile_id=account.profile_id)
+                             profile_id=account.profile_id,
+                             threads_poll=PollIntervalSchema.from_timedelta(account.threads_poll_interval),
+                             comments_poll=PollIntervalSchema.from_timedelta(account.comments_poll_interval),
+                             threads_polled_at=account.threads_polled_at,
+                             comments_polled_at=account.comments_polled_at)
+
+
+def checked_poll_interval(value: PollIntervalSchema | None, field: str):
+    """Периодичность из PATCH -> timedelta; 400 с текстом, если она некорректна."""
+    if value is None:
+        raise field_error(status.HTTP_400_BAD_REQUEST, field, 'Укажите периодичность')
+    if value.unit not in POLL_UNITS:
+        raise field_error(status.HTTP_400_BAD_REQUEST, field,
+                          'Единица периодичности: minutes, hours или days')
+    if value.every < 1:
+        raise field_error(status.HTTP_400_BAD_REQUEST, field,
+                          'Периодичность должна быть больше нуля')
+    return value.to_timedelta()
 
 
 def add_metric(metrics: OverviewMetricsSchema, event_type: str, count: int):
@@ -388,7 +407,8 @@ async def patch_account_card(account_id: int,
                              session: session_dependency,
                              tz: str = 'UTC'):
     """
-    Правка карточки: view_name, group_id, folder_id + profile_id (парой). Только переданные поля.
+    Правка карточки: view_name, group_id, folder_id + profile_id (парой),
+    threads_poll / comments_poll ({every, unit}). Только переданные поля.
     404 — группы нет; 409 — профиль занят другим аккаунтом; 400 — профиля нет в папке;
     502 — Vision недоступен. Ответ — карточка, как в GET.
     """
@@ -405,6 +425,12 @@ async def patch_account_card(account_id: int,
     if 'group_id' in fields and data.group_id is not None and data.group_id != account.group_id:
         await check_group_exists(data.group_id, session)
 
+    threads_interval = comments_interval = None
+    if 'threads_poll' in fields:
+        threads_interval = checked_poll_interval(data.threads_poll, 'threads_poll')
+    if 'comments_poll' in fields:
+        comments_interval = checked_poll_interval(data.comments_poll, 'comments_poll')
+
     profile_changed = ('folder_id' in fields
                        and (data.folder_id, data.profile_id) != (account.folder_id, account.profile_id))
     if profile_changed:
@@ -418,6 +444,10 @@ async def patch_account_card(account_id: int,
     if profile_changed:
         account.folder_id = data.folder_id
         account.profile_id = data.profile_id
+    if threads_interval is not None:
+        account.threads_poll_interval = threads_interval
+    if comments_interval is not None:
+        account.comments_poll_interval = comments_interval
 
     # гонка двух админов за один профиль — упрётся в uq_accounts_folder_profile
     try:

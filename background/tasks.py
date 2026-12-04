@@ -11,7 +11,7 @@ from arq import Retry
 
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, text, func
+from sqlalchemy import select, and_, or_, text, func, update
 
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import contains_eager, joinedload
@@ -51,12 +51,14 @@ from .base import (acquire_task_lock,
 
 
 
-def dm_polling_accounts_query():
+def dm_polling_accounts_query(poll: Literal['threads', 'comments'] | None = None):
     """
     Аккаунты, чьи чаты имеет смысл парсить для воронки директа:
     есть профиль Vision, воркеры включены, аккаунт не в архиве, воронка включена.
+    poll — ещё и только те, у кого подошло время опроса
+    (не опрашивались или с прошлой постановки прошло не меньше *_poll_interval).
     """
-    return (
+    query = (
         select(Account)
         .join(Funnel, Funnel.account_id == Account.id)
         .where(
@@ -67,11 +69,32 @@ def dm_polling_accounts_query():
             Funnel.is_active.is_(True),
         )
     )
+    if poll is not None:
+        polled_at, interval = POLL_COLUMNS[poll]
+        query = query.where(or_(polled_at.is_(None),
+                                polled_at + interval <= func.now()))
+    return query
+
+
+POLL_COLUMNS = {'threads': (Account.threads_polled_at, Account.threads_poll_interval),
+                'comments': (Account.comments_polled_at, Account.comments_poll_interval)}
+
+
+async def mark_account_polled(sessionmaker, account_id: int, poll: Literal['threads', 'comments']):
+    """Задача опроса поставлена — следующий раз не раньше, чем через *_poll_interval."""
+    column = POLL_COLUMNS[poll][0]
+    async with sessionmaker() as _session:
+        await execute_and_catch_db_error(
+            _session.execute(update(Account)
+                             .where(Account.id == account_id)
+                             .values({column.key: func.now()})),
+            _session)
+        await execute_and_catch_db_error(_session.commit(), _session, with_rollback=True)
 
 
 async def start_polling_for_account_thread(cxt):
         print(' -> PARSE ACCOUNTS THREADS TASK RUNNING...')
-        query = dm_polling_accounts_query()
+        query = dm_polling_accounts_query(poll='threads')
 
         sessionmaker= cxt['sessionmaker']
         
@@ -82,6 +105,8 @@ async def start_polling_for_account_thread(cxt):
             accounts: list[Account] = result.scalars().all()
 
         _redis_pool= get_redis_pool()
+
+        print(f' -> accounts: {accounts}')
 
         for account in accounts:
             folder_id = account.folder_id
@@ -109,12 +134,18 @@ async def start_polling_for_account_thread(cxt):
                     _queue_name='arq:polling_comment',
                 )
 
+                if job is None:
+                    # задача с таким _job_id уже есть — её лок снимет она сама, наш снимаем сразу
+                    release_task_lock(_key, task_lock)
+                    continue
+
+                await mark_account_polled(sessionmaker, account.id, 'threads')
                 print('ACCOUNT PARSE THREAD JOB RUNNING...', job)
 
 
 async def start_polling_for_account_comments(cxt):
         print(' -> PARSE ACCOUNTS COMMENTS TASK RUNNING...')
-        query = dm_polling_accounts_query()
+        query = dm_polling_accounts_query(poll='comments')
 
         sessionmaker= cxt['sessionmaker']
         
@@ -149,6 +180,11 @@ async def start_polling_for_account_comments(cxt):
                     _queue_name='arq:polling_comment',
                 )
 
+                if job is None:
+                    release_task_lock(_key, task_lock)
+                    continue
+
+                await mark_account_polled(sessionmaker, account.id, 'comments')
                 print('ACCOUNT PARSE COMMENTS JOB RUNNING...', job)
 
 

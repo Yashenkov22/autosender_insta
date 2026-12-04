@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from typing import Optional, Literal
 
@@ -648,12 +648,37 @@ class AccountStatsSchema(BaseModel):
     daily: list[AccountStatsDaySchema]  # свежие сутки первыми
 
 
+POLL_UNITS = {'minutes': 60, 'hours': 3600, 'days': 86400}   # единица -> секунд
+
+
+class PollIntervalSchema(BaseModel):
+    """Периодичность фонового опроса: {"every": 2, "unit": "hours"}."""
+    every: int
+    unit: str                         # minutes / hours / days — проверяет ручка (400 с текстом)
+
+    def to_timedelta(self) -> timedelta:
+        return timedelta(seconds=self.every * POLL_UNITS[self.unit])
+
+    @classmethod
+    def from_timedelta(cls, value: timedelta) -> 'PollIntervalSchema':
+        """Самая крупная единица, на которую интервал делится нацело (120 минут -> 2 hours)."""
+        seconds = int(value.total_seconds())
+        for unit in ('days', 'hours'):
+            if seconds and seconds % POLL_UNITS[unit] == 0:
+                return cls(every=seconds // POLL_UNITS[unit], unit=unit)
+        return cls(every=seconds // 60, unit='minutes')
+
+
 class AccountCardSchema(AccountListItemSchema):
     """Подвкладка «Подключение»: строка списка плюс поля карточки."""
     is_active: bool                   # ходят ли воркеры в аккаунт (не путать с bot_active)
     created_at: Optional[datetime] = None
     folder_id: Optional[str] = None
     profile_id: Optional[str] = None
+    threads_poll: PollIntervalSchema  # как часто парсить чаты
+    comments_poll: PollIntervalSchema # как часто парсить комментарии
+    threads_polled_at: Optional[datetime] = None   # когда последний раз ставился парсинг чатов
+    comments_polled_at: Optional[datetime] = None
 
 
 class PatchAccountCardSchema(BaseModel):
@@ -665,6 +690,8 @@ class PatchAccountCardSchema(BaseModel):
     group_id: Optional[int] = None
     folder_id: Optional[str] = Field(default=None, min_length=1)
     profile_id: Optional[str] = Field(default=None, min_length=1)
+    threads_poll: Optional[PollIntervalSchema] = None
+    comments_poll: Optional[PollIntervalSchema] = None
 
     @model_validator(mode='after')
     def check_fields(self):
