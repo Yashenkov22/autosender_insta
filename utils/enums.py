@@ -177,6 +177,11 @@ class AccountStatusEnum(str, Enum):
     OK = 'ok'            # работает
     WARNING = 'warning'  # скоро сломается: проблемы с сессией или прокси
     ERROR = 'error'      # не работает
+    DISABLE = 'disable'  # выключен вручную (accounts.is_active = false) — это не проблема
+
+
+# статусы, которые не считаются проблемой (problems_count)
+ACCOUNT_NOT_PROBLEM_STATUSES = (AccountStatusEnum.OK.value, AccountStatusEnum.DISABLE.value)
 
 
 class ThreadFunnelStateEnum(str, Enum):

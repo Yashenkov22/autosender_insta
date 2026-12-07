@@ -621,8 +621,9 @@ class AccountListItemSchema(BaseModel):
     view_name: Optional[str] = None
     photo_url: Optional[str] = None
     group_id: Optional[int] = None
-    status: str                       # ok / warning / error
+    status: str                       # ok / warning / error / disable
     archived_at: Optional[datetime] = None
+    is_active: bool                   # ходят ли воркеры в аккаунт (не путать с bot_active)
     bot_active: bool                  # тумблер «бот отвечает» = funnels.is_active
     keys_7d: int                      # keyword_comment + keyword_dm за 7 дней (у архивных — 0)
 
@@ -671,7 +672,6 @@ class PollIntervalSchema(BaseModel):
 
 class AccountCardSchema(AccountListItemSchema):
     """Подвкладка «Подключение»: строка списка плюс поля карточки."""
-    is_active: bool                   # ходят ли воркеры в аккаунт (не путать с bot_active)
     created_at: Optional[datetime] = None
     folder_id: Optional[str] = None
     profile_id: Optional[str] = None
@@ -692,6 +692,7 @@ class PatchAccountCardSchema(BaseModel):
     profile_id: Optional[str] = Field(default=None, min_length=1)
     threads_poll: Optional[PollIntervalSchema] = None
     comments_poll: Optional[PollIntervalSchema] = None
+    is_active: Optional[bool] = None  # ходят ли воркеры в аккаунт; null — 400 (проверяет ручка)
 
     @model_validator(mode='after')
     def check_fields(self):

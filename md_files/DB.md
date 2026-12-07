@@ -61,9 +61,9 @@ account_groups 1 ──── * accounts 1 ──── 1 funnels 1 ────
 | `password` | varchar | да | | Зашифрованный пароль. Фронту не отдаётся |
 | `utc` | varchar | да | | Часовой пояс аккаунта, ключ вида `Europe/Moscow` |
 | `group_id` | bigint | да | | → `account_groups.id`. `NULL` — «Без группы» |
-| `status` | varchar(16) | нет | `ok` | Состояние подключения: `ok` / `warning` / `error` (точка в списке аккаунтов) |
+| `status` | varchar(16) | нет | `ok` | Состояние подключения: `ok` / `warning` / `error` / `disable` (точка в списке аккаунтов) |
 | `archived_at` | timestamptz | да | | Дата архивации. `NULL` — аккаунт активен. Архивный аккаунт не отвечает и не попадает в «Обзор» без переключателя «+ архив», но его статистика сохраняется |
-| `is_active` | boolean | да | | Старый флаг: включён ли опрос аккаунта воркерами (переписки, отправка). Это **не** тумблер «бот отвечает» — тот в `funnels.is_active` |
+| `is_active` | boolean | да | | Старый флаг: включён ли опрос аккаунта воркерами (переписки, отправка). Это **не** тумблер «бот отвечает» — тот в `funnels.is_active`. Меняется через `PATCH /api/accounts/{id}` |
 | `is_hidden` | boolean | да | `false` | Старый флаг «скрыт из списка» |
 | `folder_id` | varchar | да | | Папка профиля Vision |
 | `profile_id` | varchar | да | | Профиль Vision. Пара `folder_id` + `profile_id` уникальна (`uq_accounts_folder_profile`) |
@@ -253,6 +253,9 @@ account_groups 1 ──── * accounts 1 ──── 1 funnels 1 ────
 | `ok` | работает (зелёная точка) |
 | `warning` | скоро сломается: проблемы с сессией или прокси (жёлтая) |
 | `error` | не работает (красная) |
+| `disable` | выключен вручную, `is_active = false` (пустой контур). Проблемой не считается |
+
+Смена `is_active` через API меняет и статус: `false` → `disable`, `true` → `ok` (прежние `warning` / `error` затираются). `warning` и `error` пока никто не ставит: воркеры `accounts.status` не пишут. `GET /api/overview` отдаёт этот же статус. Архивация статус не меняет.
 
 Архивный аккаунт определяется не статусом, а `archived_at IS NOT NULL` (серая точка).
 
@@ -314,13 +317,13 @@ account_groups 1 ──── * accounts 1 ──── 1 funnels 1 ────
 |---|---|
 | `GET /api/overview` | Экран «Обзор»: KPI, таблица групп или аккаунтов, сравнение с прошлым периодом. Параметры: `group_id` (`all` / id / `none`), `period` (`today` / `7d` / `30d` / `custom`), `date_from`, `date_to`, `tz`, `include_archived` |
 | `GET /api/overview/groups` | Меню выбора группы с числом аккаунтов. Параметр `include_archived` |
-| `GET /api/accounts` | Вкладка «Аккаунты»: все аккаунты (архивные тоже), по `username`, с `bot_active` и `keys_7d`. Параметр `tz` |
-| `GET /api/accounts/{id}` | Подвкладка «Подключение»: строка списка `GET /api/accounts` плюс `is_active` (ходят ли воркеры), `created_at`, `folder_id`, `profile_id`, `threads_poll` и `comments_poll` (`{every, unit}`, `unit`: `minutes` / `hours` / `days`; интервал отдаётся в самой крупной единице, на которую делится нацело: 120 минут → `{every: 2, unit: "hours"}`), `threads_polled_at`, `comments_polled_at`. Параметр `tz`. `404` — аккаунта нет |
-| `PATCH /api/accounts/{id}` | Правка карточки, только изменённые поля: `view_name` (`null` или пустая строка — сбросить), `group_id` (`null` — без группы), `folder_id` + `profile_id` (только парой), `threads_poll` / `comments_poll` (`{every, unit}`, `every` ≥ 1, `unit`: `minutes` / `hours` / `days`). Ответ — карточка, как в `GET`. Ошибки: `404` группы нет, `409` профиль занят другим аккаунтом, `400` профиля нет в папке или пара неполная, неверная периодичность (`X-Error-Field: threads_poll` / `comments_poll`), `502` Vision недоступен. Заголовок `X-Error-Field` |
+| `GET /api/accounts` | Вкладка «Аккаунты»: все аккаунты (архивные тоже), по `username`, с `is_active`, `bot_active` и `keys_7d`. Параметр `tz` |
+| `GET /api/accounts/{id}` | Подвкладка «Подключение»: строка списка `GET /api/accounts` плюс `created_at`, `folder_id`, `profile_id`, `threads_poll` и `comments_poll` (`{every, unit}`, `unit`: `minutes` / `hours` / `days`; интервал отдаётся в самой крупной единице, на которую делится нацело: 120 минут → `{every: 2, unit: "hours"}`), `threads_polled_at`, `comments_polled_at`. Параметр `tz`. `404` — аккаунта нет |
+| `PATCH /api/accounts/{id}` | Правка карточки, только изменённые поля: `view_name` (`null` или пустая строка — сбросить), `group_id` (`null` — без группы), `folder_id` + `profile_id` (только парой), `threads_poll` / `comments_poll` (`{every, unit}`, `every` ≥ 1, `unit`: `minutes` / `hours` / `days`), `is_active` (bool, плановый опрос аккаунта; `null` — `400`; меняет и `status`: `true` → `ok`, `false` → `disable`). Ответ — карточка, как в `GET`. Ошибки: `404` группы нет, `409` профиль занят другим аккаунтом, `400` профиля нет в папке или пара неполная, неверная периодичность (`X-Error-Field: threads_poll` / `comments_poll`), `502` Vision недоступен. Заголовок `X-Error-Field` |
 | `GET /api/accounts/{id}/stats` | Подвкладка «Статистика»: `totals`, `keys`, `daily`. Параметры как у `/api/overview`, кроме `group_id` и `include_archived` |
 | `PATCH /api/accounts/{id}/archive` | «В архив» / «Вернуть»: `{archived: bool}`. Ответ — строка списка |
 | `PATCH /api/accounts/{id}/bot` | Тумблер «бот отвечает»: `{active: bool}` → `funnels.is_active`. Ответ — строка списка |
-| `GET /api/groups?tz=` | Таблица экрана «Группы», по порядку создания, без строки «Без группы»: `id`, `name`, `color`, `accounts_count` (активные), `archived_count`, `problems_count` (активные со `status <> 'ok'`), `keys_7d` (`keyword_comment` + `keyword_dm` за 7 суток в `tz` по активным) |
+| `GET /api/groups?tz=` | Таблица экрана «Группы», по порядку создания, без строки «Без группы»: `id`, `name`, `color`, `accounts_count` (активные), `archived_count`, `problems_count` (активные со `status NOT IN ('ok', 'disable')`), `keys_7d` (`keyword_comment` + `keyword_dm` за 7 суток в `tz` по активным) |
 | `POST /api/groups` | Создать группу: `{name, color}`. `201` и строка таблицы. `409` — название занято (без учёта регистра), `400` — пустое название или цвет не из палитры. Только суперадмин |
 | `PATCH /api/groups/{id}` | Название и/или цвет, только изменённое. Ответ — строка таблицы. Ошибки как у `POST`, `404` — группы нет. Только суперадмин |
 | `DELETE /api/groups/{id}` | Удалить группу, `204`. Аккаунты остаются с `group_id = NULL`. `404` — группы нет. Только суперадмин |

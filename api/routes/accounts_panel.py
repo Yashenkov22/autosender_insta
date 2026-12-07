@@ -19,7 +19,7 @@ from db.queries import execute_and_catch_db_error
 
 from utils.dependencies import admin_dependency, session_dependency
 from utils.base import VisionUnavailableError, get_folder_profiles
-from utils.enums import EventTypeEnum
+from utils.enums import AccountStatusEnum, EventTypeEnum
 from utils.schemas import (AccountCardSchema,
                            AccountListItemSchema,
                            AccountStatsDaySchema,
@@ -130,6 +130,7 @@ def list_item(account: Account,
                                  group_id=account.group_id,
                                  status=account.status,
                                  archived_at=account.archived_at,
+                                 is_active=bool(account.is_active),
                                  # нет воронки — боту нечем отвечать
                                  bot_active=bot_states.get(account.id, False),
                                  keys_7d=0 if archived else keys_7d.get(account.id, 0))
@@ -141,6 +142,15 @@ async def account_item(account: Account,
     return list_item(account,
                      await count_keys_7d([account.id], tz, session),
                      await get_bot_states([account.id], session))
+
+
+def set_account_active(account: Account, active: bool):
+    """
+    is_active и status меняются вместе: выключен — disable, включён — ok.
+    Включение намеренно затирает прежние warning / error (так договорились с фронтом).
+    """
+    account.is_active = active
+    account.status = (AccountStatusEnum.OK if active else AccountStatusEnum.DISABLE).value
 
 
 def field_error(code: int, field: str | None, message: str) -> HTTPException:
@@ -193,7 +203,6 @@ def profile_conflict_from(ex: IntegrityError) -> bool:
 async def account_card(account: Account, tz: str, session: AsyncSession) -> AccountCardSchema:
     item = await account_item(account, tz, session)
     return AccountCardSchema(**item.model_dump(),
-                             is_active=bool(account.is_active),
                              created_at=account.created_at,
                              folder_id=account.folder_id,
                              profile_id=account.profile_id,
@@ -408,7 +417,8 @@ async def patch_account_card(account_id: int,
                              tz: str = 'UTC'):
     """
     Правка карточки: view_name, group_id, folder_id + profile_id (парой),
-    threads_poll / comments_poll ({every, unit}). Только переданные поля.
+    threads_poll / comments_poll ({every, unit}), is_active (плановый опрос; меняет и status).
+    Только переданные поля.
     404 — группы нет; 409 — профиль занят другим аккаунтом; 400 — профиля нет в папке;
     502 — Vision недоступен. Ответ — карточка, как в GET.
     """
@@ -424,6 +434,10 @@ async def patch_account_card(account_id: int,
 
     if 'group_id' in fields and data.group_id is not None and data.group_id != account.group_id:
         await check_group_exists(data.group_id, session)
+
+    if 'is_active' in fields and data.is_active is None:
+        raise field_error(status.HTTP_400_BAD_REQUEST, 'is_active',
+                          'Укажите, включён ли аккаунт')
 
     threads_interval = comments_interval = None
     if 'threads_poll' in fields:
@@ -448,6 +462,8 @@ async def patch_account_card(account_id: int,
         account.threads_poll_interval = threads_interval
     if comments_interval is not None:
         account.comments_poll_interval = comments_interval
+    if 'is_active' in fields:
+        set_account_active(account, data.is_active)
 
     # гонка двух админов за один профиль — упрётся в uq_accounts_folder_profile
     try:

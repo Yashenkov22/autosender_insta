@@ -34,7 +34,8 @@ from auth.scopes import ScopeEnum
 from api.routes.accounts_panel import (account_item,
                                       check_group_exists,
                                       check_vision_profile,
-                                      profile_conflict_from)
+                                      profile_conflict_from,
+                                      set_account_active)
 from sqlalchemy.exc import IntegrityError
 from utils.base import (generate_valid_media_url,
                         utc_timezones)
@@ -361,7 +362,9 @@ async def update_profile_data_by_account(data: UpdateProfileDataSchema,
 
 
 # @user_router.patch("/accounts")
-@account_router.patch("/update_active_status")
+# устарела: новый фронт меняет is_active через PATCH /accounts/{account_id}
+@account_router.patch("/update_active_status",
+                      deprecated=True)
 async def get_account_by_id(data: PatchAccountSchema,
                             admin: admin_dependency,
                             session: session_dependency):
@@ -393,7 +396,7 @@ async def get_account_by_id(data: PatchAccountSchema,
     has_edit = False
 
     if account.is_active != data.is_active:
-        account.is_active = data.is_active
+        set_account_active(account, data.is_active)
         has_edit = True
 
     if not has_edit:

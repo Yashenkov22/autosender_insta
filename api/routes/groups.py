@@ -13,7 +13,7 @@ from db.base import Account, AccountGroup
 from db.queries import execute_and_catch_db_error
 
 from utils.dependencies import admin_dependency, session_dependency
-from utils.enums import AccountStatusEnum
+from utils.enums import ACCOUNT_NOT_PROBLEM_STATUSES
 from utils.schemas import (CreateGroupSchema,
                            GroupAccountsSchema,
                            GroupRowSchema,
@@ -108,7 +108,7 @@ async def group_rows(groups: list[AccountGroup],
             row['archived_count'] += 1
             continue
         row['accounts_count'] += 1
-        if a.status != AccountStatusEnum.OK.value:
+        if a.status not in ACCOUNT_NOT_PROBLEM_STATUSES:
             row['problems_count'] += 1
         row['keys_7d'] += keys.get(a.id, 0)
 
